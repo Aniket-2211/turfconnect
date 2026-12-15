@@ -1,0 +1,1 @@
+CREATE TABLE owner_checkins(booking_id bigint PRIMARY KEY REFERENCES bookings,owner_id bigint NOT NULL REFERENCES users,checked_in_at timestamptz NOT NULL DEFAULT now(),balance_reported_paid boolean NOT NULL DEFAULT false);

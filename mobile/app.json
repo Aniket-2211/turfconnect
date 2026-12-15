@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "TurfConnect",
+    "slug": "turfconnect",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "com.turfconnect.preview"
+    },
+    "extra": {
+      "demo": true
+    }
+  }
+}

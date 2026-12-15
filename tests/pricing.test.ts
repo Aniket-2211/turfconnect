@@ -1,0 +1,1 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {quote} from '../src/pricing.js';test('no markup',()=>assert.deepEqual(quote(200000,1000),{totalPaise:200000,advancePaise:20000,balancePaise:180000,commissionBps:1000}));test('invalid commission',()=>assert.throws(()=>quote(200000,10001)));

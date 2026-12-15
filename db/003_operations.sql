@@ -1,0 +1,6 @@
+CREATE TABLE pricing_rules(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,ground_id bigint NOT NULL REFERENCES grounds,weekday smallint CHECK(weekday BETWEEN 0 AND 6),start_time time NOT NULL,end_time time NOT NULL,hourly_paise integer NOT NULL CHECK(hourly_paise>0),CHECK(start_time<end_time));
+CREATE TABLE teams(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,captain_id bigint NOT NULL REFERENCES users,name text NOT NULL);
+CREATE TABLE team_members(team_id bigint REFERENCES teams,user_id bigint REFERENCES users,PRIMARY KEY(team_id,user_id));
+CREATE TABLE contributions(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,match_id bigint NOT NULL REFERENCES matches,user_id bigint NOT NULL REFERENCES users,amount_paise integer NOT NULL CHECK(amount_paise>=0),received_at timestamptz,UNIQUE(match_id,user_id));
+CREATE TABLE audit_logs(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,actor_id bigint REFERENCES users,action text NOT NULL,details jsonb NOT NULL DEFAULT '{}',created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE refunds(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,payment_id bigint NOT NULL REFERENCES payments,amount_paise integer NOT NULL CHECK(amount_paise>0),provider_refund_id text UNIQUE,status text NOT NULL);

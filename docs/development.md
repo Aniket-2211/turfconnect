@@ -1,0 +1,3 @@
+# Local development
+
+Install Node.js 22 and PostgreSQL. Create a dedicated database and set DATABASE_URL in your shell. Run npm install, then apply db/001_init.sql with psql. Apply db/002_demo.sql only to a disposable demo database. Run npm test and npm start. GET /health checks the HTTP process; GET /api/turfs?locality=Wakad queries approved grounds. POST /api/quote accepts totalPaise and commissionBps for illustration only; checkout must calculate authoritative prices server-side. No authentication, checkout, payment capture, or mobile client is implemented yet. Do not expose this foundation as a production marketplace.

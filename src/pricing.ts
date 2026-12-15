@@ -1,0 +1,1 @@
+export function quote(totalPaise:number,bps:number){if(!Number.isSafeInteger(totalPaise)||totalPaise<=0||!Number.isInteger(bps)||bps<0||bps>10000)throw new Error("Invalid quote");const advance=Number((BigInt(totalPaise)*BigInt(bps)+5000n)/10000n);return {totalPaise,advancePaise:advance,balancePaise:totalPaise-advance,commissionBps:bps};}

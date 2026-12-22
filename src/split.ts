@@ -10,7 +10,6 @@ export function allocate(total:number,count:number){
 }
 export function splitRoutes(app:Express,db:Pool){
  app.post('/api/bookings/:id/split',async(req,res)=>{
- if(!config()){res.status(503).json({error:'Test checkout is not configured'});return}
  let c;try{
  const u=await identify(db,req.headers.authorization);if(!u){res.sendStatus(401);return}
  const id=z.coerce.number().int().positive().parse(req.params.id),count=z.number().int().min(2).max(20).parse(req.body.count);
@@ -18,7 +17,7 @@ export function splitRoutes(app:Express,db:Pool){
  const b=(await c.query("SELECT id,advance_paise FROM bookings WHERE id=$1 AND user_id=$2 AND status='held' AND expires_at>now() AND lower(slot)>now()+interval '5 minutes' FOR UPDATE",[id,u.id])).rows[0];
  if(!b)throw Error('No active reservation');
  if((await c.query('SELECT 1 FROM checkout_orders WHERE booking_id=$1',[id])).rowCount)throw Error('Full checkout already started');
- const existing=await c.query('SELECT 1 FROM split_shares WHERE booking_id=$1',[id]);if(existing.rowCount)throw Error('Split already created; refresh booking');
+ const existing=await c.query('SELECT 1 FROM split_shares WHERE booking_id=$1',[id]);if(existing.rowCount){await c.query('COMMIT');res.json({created:false});return}
  const amounts=allocate(b.advance_paise,count);
  for(let i=0;i<amounts.length;i++)await c.query('INSERT INTO split_shares(booking_id,token,position,amount_paise) VALUES($1,$2,$3,$4)',[id,randomBytes(32).toString('hex'),i+1,amounts[i]]);
  await c.query("UPDATE bookings SET expires_at=LEAST(lower(slot),now()+interval '30 minutes') WHERE id=$1",[id]);

@@ -51,11 +51,16 @@ jobs:
       - name: Build isolated Android QA variant (never released)
         run: |
           sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          # Remove Metro's cached production transform before bundling the isolated variant.
+          rm -rf node_modules/.cache/metro node_modules/.cache/babel-loader
+          find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'metro-*' -exec rm -rf {} +
+          # Pin the QA endpoint in the isolated source copy; never commit or publish this copy.
+          python3 -c 'from pathlib import Path; p=Path("App.tsx"); s=p.read_text(); old="process.env.EXPO_PUBLIC_API_URL||\x27https://turfconnect-demo.onrender.com\x27"; assert old in s; p.write_text(s.replace(old,"\x27http://10.0.2.2:3318\x27",1))'
           cd android
           ./gradlew clean --no-daemon
           ./gradlew assembleRelease --no-daemon --rerun-tasks
           APK=$(find app/build/outputs/apk/release -name '*.apk' -print -quit)
-          python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert b"http://10.0.2.2:3318" in z.read("assets/index.android.bundle")' "$APK"
+          python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); b=z.read("assets/index.android.bundle"); assert b"http://10.0.2.2:3318" in b and b"https://turfconnect-demo.onrender.com" not in b' "$APK"
         env:
           EXPO_PUBLIC_API_URL: http://10.0.2.2:3318
       - uses: actions/upload-artifact@v4

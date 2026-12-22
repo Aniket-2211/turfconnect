@@ -26,6 +26,7 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - run: npm install
+      - run: node --test tests/tracking-state.test.cjs
       - run: npx tsc --noEmit --jsx react-jsx --esModuleInterop --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck App.tsx
       - run: npx expo prebuild --platform android --no-install
         env:
@@ -37,6 +38,7 @@ jobs:
         run: |
           APK=$(find android/app/build/outputs/apk/release -name '*.apk' -print -quit)
           test -n "$APK"
+          python3 -c 'import sys,zipfile; b=zipfile.ZipFile(sys.argv[1]).read("assets/index.android.bundle"); assert b"https://turfconnect-demo.onrender.com" in b and b"http://10.0.2.2:3318" not in b' "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep "package: name='com.turfconnect.preview'"
       - uses: actions/upload-artifact@v4
@@ -45,3 +47,18 @@ jobs:
           path: mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
+      - name: Build isolated Android QA variant (never released)
+        run: |
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          cd android
+          ./gradlew :app:createBundleReleaseJsAndAssets --rerun-tasks --no-daemon
+          ./gradlew assembleRelease --no-daemon
+          APK=$(find app/build/outputs/apk/release -name '*.apk' -print -quit)
+          python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert b"http://10.0.2.2:3318" in z.read("assets/index.android.bundle")' "$APK"
+        env:
+          EXPO_PUBLIC_API_URL: http://10.0.2.2:3318
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TurfConnect-isolated-qa
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

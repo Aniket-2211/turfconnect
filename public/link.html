@@ -13,7 +13,26 @@ async function gateway(){
 async function main(){
  if(kind==='checkout'){await gateway();return}
  if(kind==='turf'){const t=await request('turfs/'+id+'/profile');root.replaceChildren();add('h1',t.name);add('p',t.locality);if(t.photo_data){const img=add('img');img.src=t.photo_data;img.alt='Turf photo'}add('p',t.description);for(const g of t.grounds){add('h2',g.name);add('p',g.sports.join(', ')+' · '+money(g.hourly_paise)+'/hour');add('p',g.opens_hour+':00–'+g.closes_hour+':00 IST');link('Find slots','/?turf='+encodeURIComponent(t.id)+'&ground='+encodeURIComponent(g.id))}add('h2','Verified reviews');const reviews=await request('turfs/'+id+'/reviews');if(!reviews.length)add('p','No verified reviews yet.');for(const r of reviews){add('p',r.overall_rating+'/5 · '+(r.recommend?'Recommends':'Does not recommend'));add('p',r.comment)}return}
- if(kind==='split'){const s=await request('split/'+id);root.replaceChildren();add('h1','Booking advance · Share '+s.position);add('p',s.turf+' · '+s.ground);add('p',new Date(s.starts).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}));add('h2',money(s.amount_paise));add('p','Sandbox only. Owner balance is payable separately at the venue.');if(s.paid_at){add('p','Contribution received. Booking status: '+s.status)}else if(s.status!=='held'||new Date(s.expires_at)<=new Date()){add('p','This hold is no longer active.')}else{add('p','Hold expires: '+new Date(s.expires_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}));button('Pay test share',async()=>{location.assign((await request('split/'+id+'/order',{})).checkoutPath)})}return}
+ if(kind==='split'){
+ const s=await request('split/'+id);root.replaceChildren();
+ const tracking=s.mode==='tracking';
+ add('h1',(tracking?'Team contribution · Player ':'Booking advance · Share ')+s.position);
+ add('p',s.turf+' · '+s.ground);add('p',new Date(s.starts).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}));add('h2',money(s.amount_paise));
+ if(tracking){
+ add('p','Tracking only. No online payment or booking confirmation is made on this page.');
+ add('p','Status: '+(s.reported_received_at?'Organizer reported received (not payment-verified)':s.pledged_at?'Acknowledged':'Waiting for acknowledgment'));
+ if(!s.active){add('p','This reservation hold is no longer active. Do not make a payment for this expired hold.');return}
+ add('p','Reservation is not confirmed. Hold expires: '+new Date(s.expires_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}));
+ if(!s.pledged_at)button('Acknowledge my share',async()=>{await request('split/'+id+'/pledge',{});await main();notice.textContent='Share acknowledged. No money was charged.'});
+ else add('p','Your planned share has been acknowledged. No money was charged.');
+ return
+ }
+ add('p','Sandbox only. Owner balance is payable separately at the venue.');
+ if(s.paid_at){add('p','Test contribution verified. Booking status: '+s.status)}
+ else if(!s.active){add('p','This hold is no longer active.')}
+ else{add('p','Hold expires: '+new Date(s.expires_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}));if(s.testCheckoutAvailable)button('Pay test share',async()=>{location.assign((await request('split/'+id+'/order',{})).checkoutPath)});else add('p','Online test checkout is currently disabled. No payment can be made.')}
+ return}
+
  if(kind==='review'){const r=await request('review-links/'+id);root.replaceChildren();add('h1','Verified booking review');add('p',r.turf+' · '+r.ground);const keys=['bookingRating','ownerRating','turfRating','overallRating'],fields=keys.map((key,i)=>{const label=add('label',['Booking','Owner','Turf','Overall'][i]+' rating');const sel=add('select',undefined,label);for(let n=1;n<=5;n++)add('option',String(n),sel);return sel});const label=add('label','Would you recommend?'),rec=add('select',undefined,label);add('option','Yes',rec);add('option','No',rec);const c=add('textarea');c.placeholder='Optional comment';c.maxLength=1000;button('Submit verified review',async()=>{const body=Object.fromEntries(keys.map((k,i)=>[k,Number(fields[i].value)]));await request('review-links/'+id,{...body,recommend:rec.value==='Yes',comment:c.value});root.replaceChildren();add('h1','Thank you for your verified review')});return}
  throw Error('Link not found');
 }

@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'mobile/**'
+      - '.github/workflows/android-preview.yml'
 permissions:
   contents: read
 jobs:
@@ -51,8 +52,8 @@ jobs:
         run: |
           sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
           cd android
-          ./gradlew :app:createBundleReleaseJsAndAssets --rerun-tasks --no-daemon
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew clean --no-daemon
+          ./gradlew assembleRelease --no-daemon --rerun-tasks
           APK=$(find app/build/outputs/apk/release -name '*.apk' -print -quit)
           python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert b"http://10.0.2.2:3318" in z.read("assets/index.android.bundle")' "$APK"
         env:

@@ -1,0 +1,38 @@
+name: Android preview APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/android-preview.yml'
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: npm install
+      - run: npx expo prebuild --platform android --no-install
+        env:
+          EXPO_PUBLIC_API_URL: https://turfconnect-demo.onrender.com
+      - run: chmod +x android/gradlew && cd android && ./gradlew assembleRelease --no-daemon
+        env:
+          EXPO_PUBLIC_API_URL: https://turfconnect-demo.onrender.com
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TurfConnect-preview
+          path: mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

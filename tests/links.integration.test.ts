@@ -47,5 +47,21 @@ test('isolated PostgreSQL HTTP workflow: publish, hold, split, capture, receipt,
  const survey={bookingRating:5,ownerRating:4,turfRating:5,overallRating:5,recommend:true,comment:'QA only'};
  await ok(path,survey);assert.equal((await call(path,survey)).status,409);assert.equal((await ok('turfs/'+turf.id+'/reviews')).length,1);
  assert.equal((await ok('partner/bookings',undefined,owner))[0].status,'confirmed');
+ // Verify ordinary checkout captures exactly once without contacting Razorpay.
+ const b2=await ok('bookings/reserve',{groundId,start:slot.start,end:slot.end},player);
+ await db.query('INSERT INTO checkout_orders(booking_id,provider_order_id,amount_paise) VALUES($1,$2,$3)',[b2.id,'order_QANORMAL',b2.advancePaise]);
+ const normal={id:'pay_QANORMAL',order_id:'order_QANORMAL',amount:b2.advancePaise,currency:'INR',status:'captured'};
+ await assert.rejects(capture(db,'wrong-amount',{...normal,amount:normal.amount+1}));
+ assert.equal(await capture(db,'normal',normal),'captured');assert.equal(await capture(db,'normal-retry',normal),'duplicate');
+ assert.equal((await ok('bookings',undefined,player)).find((r:any)=>r.id===b2.id).status,'confirmed');
+ // Partial advance must never confirm a booking; expiration flags test payments for refund review.
+ const slot2=slots.find((s:any)=>s.available&&s.start!==slot.start);
+ const b3=await ok('bookings/reserve',{groundId,start:slot2.start,end:slot2.end},player);
+ await ok('bookings/'+b3.id+'/split',{count:2},player);
+ const share3=(await ok('bookings/'+b3.id+'/split',undefined,player))[0];
+ await db.query("UPDATE split_shares SET provider_order_id='order_QAEXPIRE' WHERE booking_id=$1 AND position=1",[b3.id]);
+ assert.equal(await capture(db,'partial-expire',{id:'pay_QAEXPIRE',order_id:'order_QAEXPIRE',amount:share3.amount_paise,currency:'INR',status:'captured'}),'partial');
+ await db.query("UPDATE bookings SET status='expired' WHERE id=$1",[b3.id]);
+ assert.equal((await db.query("SELECT status FROM payments WHERE provider_payment_id='pay_QAEXPIRE'")).rows[0].status,'refund_required');
  }finally{child.kill();await db.end()}
 });

@@ -40,6 +40,24 @@ def tap(label, partial=False):
     adb("shell", "input", "tap", str((coords[0]+coords[2])//2), str((coords[1]+coords[3])//2))
     time.sleep(0.7)
 
+def assert_compact(label, max_dp=52):
+    root = ui()
+    node = find(root, label)
+    if node is None:
+        node = find(root, label, True)
+    assert node is not None, label
+    parents = {child: parent for parent in root.iter() for child in parent}
+    while node.get("clickable") != "true" and node in parents:
+        node = parents[node]
+    assert node.get("clickable") == "true", f"{label}: missing tappable ancestor"
+    coords = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+    assert len(coords) == 4, (label, coords)
+    density = adb("shell", "wm", "density").decode()
+    dpi = int(re.findall(r"\d+", density)[-1])
+    height_dp = (coords[3] - coords[1]) * 160 / dpi
+    assert 20 <= height_dp <= max_dp, f"{label}: unexpected {height_dp:.1f}dp height"
+    print(f"PASS {label}: {height_dp:.1f}dp tappable height", flush=True)
+
 def capture(name, title):
     for _ in range(6):
         root = ui()
@@ -51,6 +69,7 @@ def capture(name, title):
     raise AssertionError(f"{name}: expected visible text {title!r}")
 
 capture("01-explore", "Turf discovery loaded")
+assert_compact("All", max_dp=48)
 # The existing service has demo listings. Inspect one existing profile without any writes.
 root = ui()
 demo = find(root, "Demo Arena", partial=True)
@@ -68,5 +87,7 @@ for tab, name, title in [
 ]:
     tap(tab)
     capture(name, title)
+assert_compact("Sign in", max_dp=52)
 tap("Explore")
 capture("07-explore-return", "Turf discovery loaded")
+assert_compact("All", max_dp=48)

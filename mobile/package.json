@@ -10,7 +10,9 @@
   "dependencies": {
     "expo": "~54.0.0",
     "react": "19.1.0",
-    "react-native": "0.81.5"
+    "react-native": "0.81.5",
+    "expo-image-picker": "~17.0.8",
+    "expo-image-manipulator": "~14.0.8"
   },
   "devDependencies": {
     "typescript": "~5.9.2",

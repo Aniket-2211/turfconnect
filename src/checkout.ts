@@ -5,7 +5,7 @@ export async function capture(pool:Pool,eventId:string,payment:{id:string;order_
  const c=await pool.connect();try{await c.query('BEGIN');
  const event=await c.query('INSERT INTO payment_events(event_id) VALUES($1) ON CONFLICT DO NOTHING RETURNING event_id',[eventId]);if(!event.rowCount){await c.query('COMMIT');return 'duplicate'}
  const normal=(await c.query('SELECT b.id,b.status,b.expires_at,o.amount_paise FROM checkout_orders o JOIN bookings b ON b.id=o.booking_id WHERE o.provider_order_id=$1 FOR UPDATE OF b',[payment.order_id])).rows[0];
- const share=normal?null:(await c.query('SELECT s.id AS share_id,s.paid_at,b.id,b.status,b.expires_at,s.amount_paise,b.advance_paise FROM split_shares s JOIN bookings b ON b.id=s.booking_id WHERE s.provider_order_id=$1 FOR UPDATE OF b,s',[payment.order_id])).rows[0];
+ const share=normal?null:(await c.query("SELECT s.id AS share_id,s.paid_at,b.id,b.status,b.expires_at,s.amount_paise,b.advance_paise FROM split_shares s JOIN bookings b ON b.id=s.booking_id WHERE s.provider_order_id=$1 AND s.mode='test' FOR UPDATE OF b,s",[payment.order_id])).rows[0];
  const b=normal||share;if(!b||b.amount_paise!==payment.amount)throw Error('Order mismatch');
  const existing=await c.query('SELECT id FROM payments WHERE provider_payment_id=$1',[payment.id]);if(existing.rowCount){await c.query('COMMIT');return 'duplicate'}
  const valid=b.status==='held'&&new Date(b.expires_at).getTime()>Date.now()&&(!share||!share.paid_at);

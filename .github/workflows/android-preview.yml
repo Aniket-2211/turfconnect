@@ -27,14 +27,48 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - run: npm install
+      - run: npx tsc --noEmit --jsx react-jsx --esModuleInterop --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck App.tsx
       - run: npx expo prebuild --platform android --no-install
         env:
           EXPO_PUBLIC_API_URL: https://turfconnect-demo.onrender.com
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleRelease --no-daemon
         env:
           EXPO_PUBLIC_API_URL: https://turfconnect-demo.onrender.com
+      - name: Verify installable APK signature and package
+        run: |
+          APK=$(find android/app/build/outputs/apk/release -name '*.apk' -print -quit)
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep "package: name='com.turfconnect.preview'"
       - uses: actions/upload-artifact@v4
         with:
           name: TurfConnect-preview
           path: mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+  install-smoke:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: TurfConnect-preview
+          path: apk
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: adb install "$(find apk -name '*.apk' -print -quit)" && adb shell am start -W -n com.turfconnect.preview/.MainActivity && sleep 10 && adb shell pidof com.turfconnect.preview && adb exec-out screencap -p > turfconnect-launch.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TurfConnect-launch-QA
+          path: turfconnect-launch.png
           if-no-files-found: error

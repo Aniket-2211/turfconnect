@@ -38,4 +38,5 @@ jobs:
           for file in db/0*.sql; do
             if [ "$file" != db/002_demo.sql ]; then psql "$QA_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"; fi
           done
+      - run: npx tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --skipLibCheck server.ts src/*.ts tests/*.ts
       - run: npm test

@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
       run:
@@ -23,7 +23,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: sdkmanager --list_installed
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - run: npm install
       - run: npx expo prebuild --platform android --no-install
         env:

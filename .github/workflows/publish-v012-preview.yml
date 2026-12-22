@@ -1,4 +1,4 @@
-name: Publish TurfConnect v0.1.3 Android preview
+name: Publish TurfConnect v0.1.4 Android preview
 on:
   workflow_run:
     workflows: ["TurfConnect Android install and discovery QA"]
@@ -35,7 +35,7 @@ jobs:
           test "$(gh api repos/$GH_REPO/actions/runs/$BUILD_RUN --jq .conclusion)" = success
           test "$(gh api repos/$GH_REPO/actions/runs/$BUILD_RUN --jq .name)" = "Android preview APK"
           test "$(gh api repos/$GH_REPO/actions/runs/$BUILD_RUN --jq .head_branch)" = main
-          test "$(gh api "repos/$GH_REPO/contents/mobile/app.json?ref=$BUILD_SHA" --jq .content | base64 -d | jq -r .expo.version)" = '0.1.3'
+          test "$(gh api "repos/$GH_REPO/contents/mobile/app.json?ref=$BUILD_SHA" --jq .content | base64 -d | jq -r .expo.version)" = '0.1.4'
           gh run view "$QA_RUN" --repo "$GH_REPO" --log > qa.log
           grep -q "$BUILD_RUN" qa.log
           printf 'BUILD_RUN=%s\nBUILD_SHA=%s\n' "$BUILD_RUN" "$BUILD_SHA" >> "$GITHUB_ENV"
@@ -50,11 +50,11 @@ jobs:
           set -euo pipefail
           apk="$(find apk -name '*.apk' -print -quit)"
           test -n "$apk"
-          cp "$apk" TurfConnect-v0.1.3.apk
-          sha256sum TurfConnect-v0.1.3.apk > TurfConnect-v0.1.3.apk.sha256
-          if gh release view v0.1.3-preview --repo "$GH_REPO" >/dev/null 2>&1; then
+          cp "$apk" TurfConnect-v0.1.4.apk
+          sha256sum TurfConnect-v0.1.4.apk > TurfConnect-v0.1.4.apk.sha256
+          if gh release view v0.1.4-preview --repo "$GH_REPO" >/dev/null 2>&1; then
             echo 'Release already exists. Keeping verified asset.'
             exit 0
           fi
-          gh release create v0.1.3-preview TurfConnect-v0.1.3.apk TurfConnect-v0.1.3.apk.sha256 --repo "$GH_REPO" --target "$BUILD_SHA" --prerelease --title "TurfConnect Android v0.1.3 Preview" --notes "Native Android preview with reference-inspired booking details, share-link, contribution tracking and confirmation screens, plus updated football branding. Existing APIs and payment rules are unchanged; payment gateway remains disconnected. Install/discovery smoke tested; actual payment confirmation was not exercised."
-          gh release view v0.1.3-preview --repo "$GH_REPO" --json url,assets
+          gh release create v0.1.4-preview TurfConnect-v0.1.4.apk TurfConnect-v0.1.4.apk.sha256 --repo "$GH_REPO" --target "$BUILD_SHA" --prerelease --title "TurfConnect Android v0.1.4 Preview" --notes "Native Android preview with compact, standard-sized mobile controls, turf listing rows, smaller typographic hierarchy, and refined booking/share/contribution/confirmation screens. Existing API calls, booking rules and disconnected payment gateway are unchanged. Android installation and read-only navigation smoke tested."
+          gh release view v0.1.4-preview --repo "$GH_REPO" --json url,assets

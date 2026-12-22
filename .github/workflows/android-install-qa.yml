@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: TurfConnect-preview
@@ -36,7 +37,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: >-
-            set -e; adb install "$(find apk -name '*.apk' -print -quit)"; adb shell am start -W -n com.turfconnect.preview/.MainActivity; adb shell pidof com.turfconnect.preview; loaded=0; for n in $(seq 1 18); do sleep 5; adb shell uiautomator dump /sdcard/turfconnect.xml >/dev/null 2>&1 || true; if adb shell cat /sdcard/turfconnect.xml | grep -Fq 'Turf discovery loaded' && adb shell cat /sdcard/turfconnect.xml | grep -Fq 'TurfConnect logo'; then loaded=1; break; fi; done; adb exec-out screencap -p > turfconnect-launch.png; if [ "$loaded" != 1 ]; then adb logcat -d -s ReactNativeJS | tail -80; exit 1; fi
+            set -e; adb install "$(find apk -name '*.apk' -print -quit)"; adb shell am start -W -n com.turfconnect.preview/.MainActivity; adb shell pidof com.turfconnect.preview; loaded=0; for n in $(seq 1 18); do sleep 5; adb shell uiautomator dump /sdcard/turfconnect.xml >/dev/null 2>&1 || true; if adb shell cat /sdcard/turfconnect.xml | grep -Fq 'Turf discovery loaded' && adb shell cat /sdcard/turfconnect.xml | grep -Fq 'TurfConnect logo'; then loaded=1; break; fi; done; adb exec-out screencap -p > turfconnect-launch.png; if [ "$loaded" != 1 ]; then adb logcat -d -s ReactNativeJS | tail -80; exit 1; fi; python3 .github/scripts/compact-ui-qa.py
       - name: Record the exact installed build
         env:
           BUILD_RUN: ${{ github.event.workflow_run.id || inputs.run_id }}
@@ -48,4 +49,5 @@ jobs:
           path: |
             turfconnect-launch.png
             build-run.txt
+            qa-screens/*.png
           if-no-files-found: warn

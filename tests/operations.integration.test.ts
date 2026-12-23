@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import pg from 'pg';
+import {spawn} from 'node:child_process';
+
+test('isolated owner calendar, listing management, recruitment, matches and session revocation',{skip:!process.env.QA_DATABASE_URL,timeout:90000},async()=>{
+ const db=new pg.Pool({connectionString:process.env.QA_DATABASE_URL});
+ const port=3319,base='http://127.0.0.1:'+port;
+ const child=spawn(process.execPath,['--import','tsx','server.ts'],{env:{...process.env,PORT:String(port),DATABASE_URL:process.env.QA_DATABASE_URL,RAZORPAY_KEY_ID:'',RAZORPAY_KEY_SECRET:'',RAZORPAY_WEBHOOK_SECRET:''},stdio:'inherit'});
+ async function call(path:string,body?:unknown,token?:string){const r=await fetch(base+'/api/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',Authorization:token?'Bearer '+token:''},body:body===undefined?undefined:JSON.stringify(body)});const raw=await r.text();let data;try{data=JSON.parse(raw)}catch{data=raw}return {status:r.status,data}}
+ async function ok(path:string,body?:unknown,token?:string){const r=await call(path,body,token);assert.ok(r.status>=200&&r.status<300,path+': '+JSON.stringify(r));return r.data}
+ try{
+ for(let i=0;i<100;i++){try{if((await fetch(base+'/health')).ok)break}catch{}await new Promise(r=>setTimeout(r,200))}
+ const owner=(await ok('auth/register',{email:'ops-owner@example.invalid',password:'fixture-owner-password'})).token;
+ const captain=(await ok('auth/register',{email:'ops-captain@example.invalid',password:'fixture-captain-password'})).token;
+ const player=(await ok('auth/register',{email:'ops-player@example.invalid',password:'fixture-player-password'})).token;
+ const other=(await ok('auth/register',{email:'ops-other@example.invalid',password:'fixture-other-password'})).token;
+ assert.equal((await ok('session',undefined,captain)).role,'customer');
+ const t=await ok('partner/apply',{name:'Operations fictional turf',locality:'QA locality'},owner);
+ const photo='data:image/png;base64,iVBORw0KGgo=';
+ await ok('partner/turfs/'+t.id+'/publish',{photo,description:'QA turf',groundName:'QA Court',sports:['Football'],hourlyPaise:200000,opensHour:6,closesHour:22},owner);
+ const profile=await ok('turfs/'+t.id+'/profile'),gid=Number(profile.grounds[0].id);
+ assert.equal((await call('partner/turfs/'+t.id+'/edit',{name:'Unauthorized',locality:'QA',description:''},player)).status,403);
+ await ok('partner/turfs/'+t.id+'/edit',{name:'Operations updated turf',locality:'QA locality',description:'Updated QA listing'},owner);
+ const edit=await ok('turfs/'+t.id+'/profile');assert.equal(edit.name,'Operations updated turf');assert.equal(edit.description,'Updated QA listing');assert.equal(edit.photo_data,photo);
+ const settings={name:'Court updated',sports:['Football','Cricket'],hourlyPaise:180000,opensHour:8,closesHour:20};
+ await ok('partner/grounds/'+gid+'/settings',settings,owner);
+ const additional=await ok('partner/turfs/'+t.id+'/add-ground',{...settings,name:'Court B'},owner);assert.ok(additional.id);
+ const date=new Date(Date.now()+86400000+19800000).toISOString().slice(0,10);
+ const cal='partner/grounds/'+gid+'/calendar?date='+date;
+ assert.equal((await call(cal,undefined,player)).status,403);
+ let slots=await ok(cal,undefined,owner);assert.equal(slots.length,12);const slot=slots.find((x:any)=>x.available);
+ assert.ok(slot);assert.equal(slot.totalPaise,180000);
+ const block=await ok('partner/offline-bookings',{groundId:gid,start:slot.start,end:slot.end,reference:'QA owner block'},owner);
+ let row=(await ok(cal,undefined,owner)).find((s:any)=>s.start===slot.start);assert.equal(row.available,false);assert.equal(String(row.bookings[0].id),String(block.id));
+ assert.equal((await call('bookings/reserve',{groundId:gid,start:slot.start,end:slot.end},captain)).status,409);
+ assert.equal((await call('partner/grounds/'+gid+'/settings',{...settings,opensHour:9},owner)).status,409);
+ assert.equal((await call('partner/offline-bookings/'+block.id+'/cancel',{},player)).status,403);
+ await ok('partner/offline-bookings/'+block.id+'/cancel',{},owner);assert.equal((await ok(cal,undefined,owner)).find((s:any)=>s.start===slot.start).available,true);
+ const team=await ok('teams',{name:'QA United',sport:'Football',locality:'QA locality',description:'Fictional recruitment',capacity:2,displayName:'Captain QA'},captain);
+ const tid=team.id;assert.equal((await ok('teams?locality=QA',undefined,captain)).find((x:any)=>x.id===tid).captain,true);
+ assert.equal((await call('teams/'+tid+'/members',undefined,other)).status,403);
+ await ok('teams/'+tid+'/join',{displayName:'Player QA'},player);
+ await ok('teams/'+tid+'/join',{displayName:'Player QA'},player);
+ assert.equal((await call('teams/'+tid+'/join',{displayName:'Other QA'},other)).status,409);
+ assert.equal((await ok('teams/'+tid+'/members',undefined,captain)).length,2);
+ assert.equal((await call('teams/'+tid+'/recruitment',{accepting:false},player)).status,403);
+ await ok('teams/'+tid+'/recruitment',{accepting:false},captain);
+ await ok('teams/'+tid+'/leave',{},player);
+ assert.equal((await call('teams/'+tid+'/join',{displayName:'Other QA'},other)).status,409);
+ await ok('teams/'+tid+'/recruitment',{accepting:true},captain);
+ await ok('teams/'+tid+'/join',{displayName:'Other QA'},other);
+ const members=await ok('teams/'+tid+'/members',undefined,captain);
+ await ok('teams/'+tid+'/remove',{userId:Number(members.find((m:any)=>!m.captain).user_id)},captain);
+ assert.equal((await ok('teams/'+tid+'/members',undefined,captain)).length,1);
+ // Preserve booking rules: a held online booking cannot publish a scheduled match.
+ const booking=await ok('bookings/reserve',{groundId:gid,start:slot.start,end:slot.end},captain);
+ const match={bookingId:Number(booking.id),title:'QA scheduled match',capacity:2,contributionPaise:0};
+ assert.equal((await call('matches',match,captain)).status,409);
+ // Isolated synthetic confirmed fixture (never a real transaction or production write).
+ await db.query("UPDATE bookings SET status='confirmed',expires_at=NULL WHERE id=$1",[booking.id]);
+ const matchId=(await ok('matches',match,captain)).id;
+ assert.equal((await ok('matches/'+matchId+'/join',{},player)).status,'joined');
+ assert.equal((await ok('matches/'+matchId+'/join',{},other)).status,'waitlisted');
+ assert.equal((await ok('matches',undefined,captain)).find((m:any)=>m.id===matchId).joined,2);
+ const signed=(await ok('auth/login',{email:'ops-player@example.invalid',password:'fixture-player-password'})).token;
+ assert.equal((await ok('session',undefined,signed)).role,'customer');
+ await ok('session/logout',{},signed);assert.equal((await call('session',undefined,signed)).status,401);
+ assert.equal((await ok('session',undefined,player)).role,'customer');
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM payments WHERE booking_id=$1',[booking.id])).rows[0].n,0);
+ }finally{child.kill();await db.end()}
+});

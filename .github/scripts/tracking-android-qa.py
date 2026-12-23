@@ -76,8 +76,11 @@ def tap(label, partial=False, scroll=False):
     adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
     time.sleep(.7)
 
-def enter(label,text):
-    tap(label)
+def enter(label,text,scroll=False,replace=False):
+    tap(label,scroll=scroll)
+    if replace:
+        adb("shell","input","keyevent","123")
+        adb("shell","input","keyevent",*(["67"]*40))
     adb("shell","input","text",text)
     adb("shell","input","keyevent","4")
     time.sleep(.6)
@@ -127,7 +130,7 @@ try:
     enter("Email",email)
     enter("Password (12+ characters)",password)
     tap("Sign in")
-    wait("Sign out locally")
+    wait("Sign out")
     tap("Bookings")
     wait("Track split contributions")
     tap("Track split contributions")
@@ -172,7 +175,98 @@ try:
     screenshot("07-undo")
     print("PASS Android acknowledgment, manual receipt, persistent totals, undo and held booking status",flush=True)
     Path("tracking-result.txt").write_text("passed\n")
+
+    # Force-stop and relaunch without clearing app data: secure session survives.
+    tap("Back")
+    adb("shell","am","force-stop","com.turfconnect.preview")
+    adb("shell","am","start","-W","-n","com.turfconnect.preview/.MainActivity")
+    wait("TurfConnect logo",attempts=24)
+    tap("Profile")
+    wait("Sign out",attempts=24)
+    screenshot("08-restored-session")
+    print("PASS secure session persisted after process restart",flush=True)
+    tap("Matches")
+    tap("Create team",scroll=True)
+    enter("Team name","QAUnited",scroll=True)
+    enter("Your player name","CaptainQA",scroll=True)
+    enter("Locality","WakadQA",scroll=True)
+    tap("Publish team",scroll=True)
+    for _ in range(15):
+        teams=api("teams?locality=WakadQA",token=player)
+        team=next((x for x in teams if x["name"]=="QAUnited"),None)
+        if team: break
+        time.sleep(1)
+    assert team and team["captain"] and team["members"]==1
+    screenshot("09-team-created")
+    print("PASS native team creation with no payment or booking",flush=True)
+    tap("Profile")
+    tap("Sign out")
+    wait("Sign in")
+    enter("Email","android-owner@example.invalid")
+    enter("Password (12+ characters)","fixture-owner-password")
+    tap("Sign in")
+    wait("Sign out",attempts=24)
+    tap("Matches")
+    tap("Join team",scroll=True)
+    enter("Player name to join","PlayerQA",scroll=True)
+    tap("Confirm join team",scroll=True)
+    for _ in range(15):
+        team2=next(x for x in api("teams?locality=WakadQA",token=owner) if x["id"]==team["id"])
+        if team2["joined"]: break
+        time.sleep(1)
+    assert team2["joined"] and team2["members"]==2
+    screenshot("10-team-joined")
+    print("PASS native team recruitment and membership persisted",flush=True)
+    tap("Owner")
+    tap("Edit published listing",scroll=True)
+    enter("Listing name","AndroidQARenamed",scroll=True,replace=True)
+    tap("Save listing details",scroll=True)
+    for _ in range(15):
+        changed=api("turfs/"+str(turf["id"])+"/profile")
+        if changed["name"]=="AndroidQARenamed": break
+        time.sleep(1)
+    assert changed["name"]=="AndroidQARenamed"
+    screenshot("11-published-listing-edited")
+    tap("Edit ground settings",scroll=True)
+    enter("Hourly price in INR","1900",scroll=True,replace=True)
+    tap("Save ground settings",scroll=True)
+    for _ in range(15):
+        changed=api("turfs/"+str(turf["id"])+"/profile")
+        if changed["grounds"][0]["hourly_paise"]==190000: break
+        time.sleep(1)
+    assert changed["grounds"][0]["hourly_paise"]==190000
+    screenshot("12-ground-settings")
+    tap("Manage calendar",scroll=True)
+    # Use a known future day to eliminate dependence on wall clock.
+    enter("Calendar date",date,scroll=True,replace=True)
+    tap("Load calendar",scroll=True)
+    path=f"partner/grounds/{ground}/calendar?date={date}"
+    before=api(path,token=owner)
+    tap("Block slot",scroll=True)
+    tap("Save owner block",scroll=True)
+    for _ in range(15):
+        after=api(path,token=owner)
+        offline=[b for row in after for b in row["bookings"] if b["source"]=="offline" and b["offline_reference"]=="Owner block"]
+        if offline: break
+        time.sleep(1)
+    assert len(offline)==1
+    blocked=next(row for row in after if any(str(b["id"])==str(offline[0]["id"]) for b in row["bookings"]))
+    assert not blocked["available"] and next(row for row in before if row["start"]==blocked["start"])["available"]
+    screenshot("13-owner-block")
+    tap("Release slot",scroll=True)
+    wait("Release slot")
+    tap("Release")
+    for _ in range(15):
+        released=next(row for row in api(path,token=owner) if row["start"]==blocked["start"])
+        if released["available"]: break
+        time.sleep(1)
+    assert released["available"]
+    screenshot("14-owner-release")
+    print("PASS owner edits, ground settings, calendar block/release, and no online payment",flush=True)
+    Path("operations-result.txt").write_text("passed\n")
+
 except Exception:
     screenshot("error")
     print(adb("logcat","-d","-s","ReactNativeJS").decode(errors="replace")[-10000:],flush=True)
     raise
+

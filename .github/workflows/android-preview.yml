@@ -36,7 +36,7 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - run: npm install
-      - run: node --test tests/tracking-state.test.cjs
+      - run: node --test tests/*.cjs
       - run: npx tsc --noEmit --jsx react-jsx --esModuleInterop --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck App.tsx
       - run: npx expo prebuild --platform android --no-install
         env:
@@ -77,3 +77,4 @@ jobs:
           name: TurfConnect-isolated-qa
           path: mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+

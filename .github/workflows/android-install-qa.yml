@@ -72,7 +72,7 @@ jobs:
       - name: Verify live backend without writing production data
         run: |
           curl -fsS --retry 5 --retry-all-errors --max-time 75 https://turfconnect-demo.onrender.com/health > live-health.json
-          python3 -c 'import json; h=json.load(open("live-health.json")); assert h["status"]=="ok" and h["trackingSplitsAvailable"] and not h["testPaymentsConfigured"] and not h["livePayments"]'
+          python3 -c 'import json; h=json.load(open("live-health.json")); assert h["status"]=="ok" and h["trackingSplitsAvailable"] and h["teamManagementAvailable"] and h["ownerCalendarAvailable"] and not h["testPaymentsConfigured"] and not h["livePayments"]'
           curl -fsS --retry 5 --retry-all-errors --max-time 75 https://turfconnect-demo.onrender.com/api/turfs >/dev/null
       - name: Enable KVM for Android emulator
         run: |
@@ -97,6 +97,8 @@ jobs:
           path: |
             build-run.txt
             tracking-result.txt
+            operations-result.txt
             live-health.json
             qa-screens/*.png
           if-no-files-found: warn
+

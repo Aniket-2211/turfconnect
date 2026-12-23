@@ -5,6 +5,15 @@ on:
     paths:
       - 'mobile/**'
       - '.github/workflows/android-preview.yml'
+      - '.github/workflows/android-install-qa.yml'
+      - '.github/scripts/tracking-android-qa.py'
+      - 'src/**'
+      - 'db/**'
+      - 'tests/**'
+      - 'server.ts'
+      - 'public/**'
+      - '.github/workflows/integration-qa.yml'
+      - '.github/workflows/publish-v012-preview.yml'
 permissions:
   contents: read
 jobs:

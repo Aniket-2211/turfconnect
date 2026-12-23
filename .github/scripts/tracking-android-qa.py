@@ -28,8 +28,9 @@ def ui():
     raise AssertionError("Cannot read Android UI")
 
 def find(root, label, partial=False):
+    label = label.casefold()
     for node in root.iter("node"):
-        attrs = (node.get("text", ""), node.get("content-desc", ""))
+        attrs = (node.get("text", "").casefold(), node.get("content-desc", "").casefold())
         if any(label in x if partial else label == x for x in attrs):
             bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
             if len(bounds) == 4 and bounds[2] > bounds[0] and bounds[3] > bounds[1]:
@@ -69,6 +70,7 @@ def tap(label, partial=False, scroll=False):
             time.sleep(1)
     if found is None:
         screenshot("failed-tap")
+        print("Visible control labels:", [(n.get("text"), n.get("content-desc"), n.get("resource-id")) for n in root.iter("node") if n.get("text") or n.get("content-desc")], flush=True)
         raise AssertionError("Missing control " + label)
     _, (x1,y1,x2,y2) = found
     adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
@@ -149,6 +151,9 @@ try:
     screenshot("04-acknowledged")
     tap("Mark received manually",scroll=True)
     wait("Record contribution")
+    # Android native AlertDialog may render action text in uppercase. Find the
+    # actual positive action case-insensitively; keep the receipt and DB assertions.
+    wait("Mark received", attempts=12)
     tap("Mark received")
     wait("1 of 4 players reported received",partial=True,attempts=18)
     shares=api(split,token=player)

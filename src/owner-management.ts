@@ -1,3 +1,4 @@
+import {coordinatePair} from './turf-location.js';
 import type {Express} from 'express';
 import type {Pool} from 'pg';
 import {z} from 'zod';
@@ -10,8 +11,8 @@ const settings=z.object({name:z.string().trim().min(1).max(100),sports,hourlyPai
 export function ownerManagementRoutes(app:Express,db:Pool){
  app.post('/api/partner/turfs/:id/edit',async(req,res)=>{try{
   const u=await identify(db,req.headers.authorization);if(u?.role!=='owner'){res.sendStatus(403);return}
-  const tid=id.parse(req.params.id);const p=z.object({name:z.string().trim().min(3).max(120),locality:z.string().trim().min(2).max(100),description:z.string().max(1000),photo:photo.optional()}).parse(req.body);
-  const r=await db.query('UPDATE turfs SET name=$3,locality=$4,description=$5,photo_data=COALESCE($6,photo_data) WHERE id=$1 AND owner_id=$2 AND approved RETURNING id',[tid,u.id,p.name,p.locality,p.description,p.photo??null]);res.status(r.rowCount?200:404).json({updated:!!r.rowCount});
+  const tid=id.parse(req.params.id);const p=z.object({name:z.string().trim().min(3).max(120),locality:z.string().trim().min(2).max(100),description:z.string().max(1000),photo:photo.optional(),location:coordinatePair.nullable().optional()}).parse(req.body);
+  const r=await db.query('UPDATE turfs SET name=$3,locality=$4,description=$5,photo_data=COALESCE($6,photo_data),latitude=CASE WHEN $7::boolean THEN $8::double precision ELSE latitude END,longitude=CASE WHEN $7::boolean THEN $9::double precision ELSE longitude END WHERE id=$1 AND owner_id=$2 AND approved RETURNING id',[tid,u.id,p.name,p.locality,p.description,p.photo??null,p.location!==undefined,p.location?.latitude??null,p.location?.longitude??null]);res.status(r.rowCount?200:404).json({updated:!!r.rowCount});
  }catch{res.status(400).json({error:'Check listing details'})}});
  app.post('/api/partner/turfs/:id/add-ground',async(req,res)=>{try{
   const u=await identify(db,req.headers.authorization);if(u?.role!=='owner'){res.sendStatus(403);return}

@@ -103,6 +103,9 @@ def launch(directory):
 
 try:
     launch("apk")
+    wait("Welcome back")
+    screenshot("00-welcome-first-install")
+    tap("Continue as guest",scroll=True)
     screenshot("01-production-install")
     print("PASS production APK installed and branded UI launched",flush=True)
     # Live discovery is read-only. The isolated native test below remains mandatory.
@@ -114,6 +117,8 @@ try:
     except AssertionError:
         print("Production emulator network unavailable; runner verified hosted endpoint. Native functional test uses isolated backend.",flush=True)
     launch("isolated-apk")
+    wait("Welcome back")
+    tap("Continue as guest",scroll=True)
     owner=api("auth/register",{"email":"android-owner@example.invalid","password":"fixture-owner-password"})["token"]
     player=api("auth/register",{"email":email,"password":password})["token"]
     turf=api("partner/apply",{"name":"Android QA fictional turf","locality":"QA locality"},owner)
@@ -126,10 +131,12 @@ try:
     split=f"bookings/{booking['id']}/split"
     assert api(split,token=player)==[]
     tap("Profile")
-    wait("Your profile")
+    wait("Welcome back")
     enter("Email",email)
     enter("Password (12+ characters)",password)
-    tap("Sign in")
+    tap("Sign in",scroll=True)
+    wait("Find your turf",attempts=24)
+    tap("Profile")
     wait("Sign out")
     tap("Bookings")
     wait("Track split contributions")
@@ -201,11 +208,15 @@ try:
     print("PASS native team creation with no payment or booking",flush=True)
     tap("Profile")
     tap("Sign out")
-    wait("Sign in")
+    wait("Welcome back")
+    tap("Turf owner")
+    wait("Turf owner sign in")
+    screenshot("08b-owner-entry")
     enter("Email","android-owner@example.invalid")
     enter("Password (12+ characters)","fixture-owner-password")
-    tap("Sign in")
-    wait("Sign out",attempts=24)
+    tap("Sign in",scroll=True)
+    wait("Turf owner dashboard",attempts=24)
+    screenshot("08c-owner-dashboard")
     tap("Matches")
     tap("Join team",scroll=True)
     enter("Player name to join","PlayerQA",scroll=True)

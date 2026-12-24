@@ -1,0 +1,46 @@
+name: TurfConnect backend compatibility check (isolated)
+on:
+  push:
+    branches: ['qa/v018-dependency-audit-20261224']
+    paths: ['.github/workflows/qa-v018-backend-compat.yml']
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: qa-only
+          POSTGRES_DB: turfconnect_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      QA_DATABASE_URL: postgresql://postgres:qa-only@localhost:5432/turfconnect_qa
+      RAZORPAY_KEY_ID: ''
+      RAZORPAY_KEY_SECRET: ''
+      RAZORPAY_WEBHOOK_SECRET: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Try patched candidate only in ephemeral runner
+        run: |
+          npm pkg set 'dependencies.zod=4.6.7'
+          npm install --no-fund
+          npm audit --omit=dev --audit-level=high
+      - name: Isolated DB schema and compatibility
+        run: |
+          for file in db/0*.sql; do
+            if [ "$file" != db/002_demo.sql ]; then psql "$QA_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"; fi
+          done
+          npx tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --esModuleInterop --skipLibCheck server.ts src/*.ts tests/*.ts
+          npm test

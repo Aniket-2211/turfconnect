@@ -1,0 +1,44 @@
+name: TurfConnect v0.1.8 dependency audit (isolated)
+on:
+  push:
+    branches: ['qa/v018-dependency-audit-20261224']
+    paths: ['.github/workflows/qa-v018-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve dependency manifests without executing package scripts
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          cd mobile
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Identify server and Android dependency findings
+        shell: bash
+        run: |
+          npm audit --json > server-audit.json || true
+          npm audit --omit=dev --json > server-runtime-audit.json || true
+          cd mobile
+          npm audit --json > ../mobile-audit.json || true
+          npm audit --omit=dev --json > ../mobile-runtime-audit.json || true
+          cd ..
+          node - <<'NODE'
+          const fs=require('fs');
+          for(const f of ['server-audit.json','server-runtime-audit.json','mobile-audit.json','mobile-runtime-audit.json']){
+            const j=JSON.parse(fs.readFileSync(f,'utf8'));
+            console.log(f,JSON.stringify(j.metadata?.vulnerabilities||j.error||{}));
+            for(const [name,v] of Object.entries(j.vulnerabilities||{})){
+              console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,via:v.via,fixAvailable:v.fixAvailable,nodes:v.nodes}));
+            }
+          }
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: turfconnect-dependency-audit
+          path: '*-audit.json'

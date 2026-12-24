@@ -1,0 +1,43 @@
+name: TurfConnect mobile dependency compatibility (isolated)
+on:
+  push:
+    branches: ['qa/v018-dependency-audit-20261224']
+    paths: ['.github/workflows/qa-v018-mobile-compat.yml']
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve patched transitive candidates without downgrading Expo
+        run: |
+          set -euo pipefail
+          for pkg in image-size tar postcss; do
+            ver="$(npm view "$pkg" version)"
+            echo "Candidate $pkg@$ver"
+            npm pkg set "overrides.$pkg=$ver"
+          done
+          npm install --no-fund
+          npm audit --json > audit-candidate.json || true
+          node -e 'const a=require("./audit-candidate.json");console.log(JSON.stringify(a.metadata||a.error));for(const [n,v] of Object.entries(a.vulnerabilities||{})) console.log(n,v.severity,JSON.stringify(v.fixAvailable));if(!a.metadata||a.metadata.vulnerabilities.high||a.metadata.vulnerabilities.critical)process.exitCode=1'
+      - name: Regression tests and TypeScript
+        run: |
+          node --test tests/*.cjs
+          npx tsc --noEmit --jsx react-jsx --esModuleInterop --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck App.tsx
+          npx expo prebuild --platform android --no-install
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: turfconnect-mobile-candidate
+          path: |
+            mobile/package.json
+            mobile/package-lock.json
+            mobile/audit-candidate.json

@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '22'
       - run: |
-          npm pkg set dependencies.expo=54.0.38 overrides.tar=8.2.1 overrides.image-size=2.4.0 overrides.postcss=8.5.35 'overrides.glob@>=13=15.0.12' 'overrides.minimatch@>=7=11.0.23'
+          node -e 'const fs=require("fs"),p=require("./package.json");p.dependencies.expo="54.0.38";p.overrides={...p.overrides,tar:"8.2.1","image-size":"2.4.0",postcss:"8.5.35","glob@>=13":"15.0.12","minimatch@>=7":"11.0.23"};fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
           npm install --no-fund
           npm audit --audit-level=low
       - name: Apply locked API compatibility adapter
@@ -52,6 +52,7 @@ jobs:
           if(!original.includes(before)||original.split(before).length!==2)throw Error('Expected Expo archive adapter not found; refusing to patch');
           fs.writeFileSync(target,original.replace(before,after));
           console.log('Expo tar 8 adapter applied');
+          
           NODE
       - run: |
           node --test tests/*.cjs

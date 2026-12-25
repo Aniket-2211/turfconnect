@@ -1,0 +1,25 @@
+name: Inspect Expo archive compatibility (isolated)
+on:
+  push:
+    branches: ['qa/v018-dependency-audit-20261224']
+    paths: ['.github/workflows/qa-expo-tar-inspect.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: |
+          node -p 'require("expo/package.json").version'
+          node -p 'require("@expo/cli/package.json").version'
+          sed -n '1,200p' node_modules/@expo/cli/build/src/prebuild/resolveLocalTemplate.js
+          grep -R -l -E 'tar\(\)|require\("tar"\)' node_modules/@expo/cli/build/src --include='*.js' --exclude='*.map' | head -30
+          for p in tar image-size postcss glob minimatch; do echo "$p"; npm view "$p" version; npm ls "$p" --all || true; done

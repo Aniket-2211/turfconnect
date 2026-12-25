@@ -62,6 +62,7 @@ test('isolated owner calendar, listing management, recruitment, matches and sess
  assert.equal((await ok('teams/'+tid+'/members',undefined,captain)).length,1);
  // Preserve booking rules: a held online booking cannot publish a scheduled match.
  const booking=await ok('bookings/reserve',{groundId:gid,start:slot.start,end:slot.end},captain);
+ assert.equal((await ok('bookings',undefined,captain)).find((b:any)=>String(b.id)===String(booking.id)).review_eligible,false);
  const match={bookingId:Number(booking.id),title:'QA scheduled match',capacity:2,contributionPaise:0};
  assert.equal((await call('matches',match,captain)).status,409);
  // Isolated synthetic confirmed fixture (never a real transaction or production write).

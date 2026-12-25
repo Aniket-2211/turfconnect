@@ -59,6 +59,7 @@ jobs:
       - name: Prepare isolated database and no-gateway server
         run: |
           npm install
+          npm audit --audit-level=low
           for file in db/0*.sql; do
             if [ "$file" != db/002_demo.sql ]; then psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"; fi
           done
@@ -74,6 +75,12 @@ jobs:
           curl -fsS --retry 5 --retry-all-errors --max-time 75 https://turfconnect-demo.onrender.com/health > live-health.json
           python3 -c 'import json; h=json.load(open("live-health.json")); assert h["status"]=="ok" and h["trackingSplitsAvailable"] and h["teamManagementAvailable"] and h["ownerCalendarAvailable"] and not h["testPaymentsConfigured"] and not h["livePayments"]'
           curl -fsS --retry 5 --retry-all-errors --max-time 75 https://turfconnect-demo.onrender.com/api/turfs >/dev/null
+          # Old backend ignores nearLat; this invalid coordinate must return 400 after migration.
+          for i in $(seq 1 18); do
+            if [ "$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' 'https://turfconnect-demo.onrender.com/api/turfs?nearLat=91&nearLon=73')" = 400 ]; then exit 0; fi
+            sleep 10
+          done
+          echo 'Hosted v0.1.9 location API not ready'; exit 1
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -98,6 +105,7 @@ jobs:
             build-run.txt
             tracking-result.txt
             operations-result.txt
+            expanded-result.txt
             live-health.json
             qa-screens/*.png
           if-no-files-found: warn

@@ -6,6 +6,7 @@ on:
       - 'db/**'
       - 'tests/**'
       - 'server.ts'
+      - 'package.json'
       - '.github/workflows/integration-qa.yml'
       - '.github/workflows/android-preview.yml'
       - '.github/workflows/android-install-qa.yml'
@@ -40,6 +41,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install
+      - run: npm audit --audit-level=low
       - run: |
           for file in db/0*.sql; do
             if [ "$file" != db/002_demo.sql ]; then psql "$QA_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"; fi

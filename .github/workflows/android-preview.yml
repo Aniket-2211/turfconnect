@@ -11,6 +11,7 @@ on:
       - 'db/**'
       - 'tests/**'
       - 'server.ts'
+      - 'package.json'
       - 'public/**'
       - '.github/workflows/integration-qa.yml'
       - '.github/workflows/publish-v012-preview.yml'
@@ -36,6 +37,7 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - run: npm install
+      - run: npm audit --audit-level=low
       - run: node --test tests/*.cjs
       - run: npx tsc --noEmit --jsx react-jsx --esModuleInterop --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck App.tsx
       - run: npx expo prebuild --platform android --no-install
@@ -120,6 +122,7 @@ jobs:
       - name: Prepare isolated database and no-gateway server
         run: |
           npm install
+          npm audit --audit-level=low
           for file in db/0*.sql; do
             if [ "$file" != db/002_demo.sql ]; then psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"; fi
           done
@@ -159,6 +162,7 @@ jobs:
             build-run.txt
             tracking-result.txt
             operations-result.txt
+            expanded-result.txt
             live-health.json
             qa-screens/*.png
           if-no-files-found: warn

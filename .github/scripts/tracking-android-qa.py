@@ -2,6 +2,8 @@
 """Real Android UI workflow on a disposable PostgreSQL service, never production."""
 import datetime
 import json
+import os
+import urllib.error
 import re
 import subprocess
 import time
@@ -55,6 +57,14 @@ def swipe(up=True):
     adb("shell","input","swipe",str(w//2),str(y1),str(w//2),str(y2),"380")
     time.sleep(.6)
 
+def bring_into_view(label,partial=False):
+    for n in range(8):
+        if find(ui(),label,partial):
+            return
+        swipe(up=n<4)
+    screenshot("failed-visible")
+    raise AssertionError("Missing scrollable label "+label)
+
 def tap(label, partial=False, scroll=False):
     found = None
     for n in range(8 if scroll else 5):
@@ -81,7 +91,8 @@ def enter(label,text,scroll=False,replace=False):
     if replace:
         adb("shell","input","keyevent","123")
         adb("shell","input","keyevent",*(["67"]*40))
-    adb("shell","input","text",text)
+    if text:
+        adb("shell","input","text",text)
     adb("shell","input","keyevent","4")
     time.sleep(.6)
 
@@ -121,8 +132,10 @@ try:
     tap("Continue as guest",scroll=True)
     owner=api("auth/register",{"email":"android-owner@example.invalid","password":"fixture-owner-password"})["token"]
     player=api("auth/register",{"email":email,"password":password})["token"]
-    turf=api("partner/apply",{"name":"Android QA fictional turf","locality":"QA locality"},owner)
+    turf=api("partner/apply",{"name":"Android QA fictional turf","locality":"QA locality","location":{"latitude":18.60,"longitude":73.80}},owner)
     api("partner/turfs/"+str(turf["id"])+"/publish",{"photo":"data:image/png;base64,iVBORw0KGgo=","description":"Fictional Android test","groundName":"Court A","sports":["Football"],"hourlyPaise":200000,"opensHour":6,"closesHour":22},owner)
+    far=api("partner/apply",{"name":"AA distant QA turf","locality":"Distant QA","location":{"latitude":19.2,"longitude":74.2}},owner)
+    api("partner/turfs/"+str(far["id"])+"/publish",{"photo":"data:image/png;base64,iVBORw0KGgo=","description":"Fictional distant turf","groundName":"Court B","sports":["Football"],"hourlyPaise":200000,"opensHour":6,"closesHour":22},owner)
     profile=api("turfs/"+str(turf["id"])+"/profile")
     ground=int(profile["grounds"][0]["id"])
     date=(datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5,minutes=30)))+datetime.timedelta(days=1)).date().isoformat()
@@ -130,6 +143,30 @@ try:
     booking=api("bookings/reserve",{"groundId":ground,"start":slot["start"],"end":slot["end"]},player)
     split=f"bookings/{booking['id']}/split"
     assert api(split,token=player)==[]
+    # Native area preference, search and GPS using emulator-only coordinates.
+    tap("Explore")
+    enter("Preferred area","QA%slocality",scroll=True)
+    wait("Area: QA locality")
+    bring_into_view("Android QA fictional turf")
+    screenshot("02b-area-preference")
+    tap("Clear location preference",scroll=True)
+    adb("shell","pm","grant","com.turfconnect.preview","android.permission.ACCESS_COARSE_LOCATION")
+    adb("shell","pm","grant","com.turfconnect.preview","android.permission.ACCESS_FINE_LOCATION")
+    adb("emu","geo","fix","73.80","18.60")
+    tap("Near me",scroll=True)
+    wait("Nearest to current location",attempts=30)
+    bring_into_view("km away",partial=True)
+    rows=api("turfs?nearLat=18.60&nearLon=73.80")
+    assert any(float(row["distance_km"])<1 for row in rows if row["name"]=="Android QA fictional turf")
+    bring_into_view("Android QA fictional turf")
+    screenshot("02c-nearby-discovery")
+    tap("Clear location preference",scroll=True)
+    enter("Search turf, locality or sport","Android",scroll=True)
+    bring_into_view("Android QA fictional turf")
+    assert find(ui(),"AA distant QA turf") is None
+    screenshot("02d-search")
+    enter("Search turf, locality or sport","",scroll=True,replace=True)
+    print("PASS native area preference, GPS discovery and search",flush=True)
     tap("Profile")
     wait("Welcome back")
     enter("Email",email)
@@ -275,6 +312,143 @@ try:
     screenshot("14-owner-release")
     print("PASS owner edits, ground settings, calendar block/release, and no online payment",flush=True)
     Path("operations-result.txt").write_text("passed\n")
+
+    # Register new accounts through the native first-run entry view.
+    tap("Profile")
+    tap("Sign out")
+    wait("Welcome back")
+    tap("Turf owner")
+    tap("Register your turf",scroll=True)
+    enter("Email","native-owner@example.invalid")
+    enter("Password (12+ characters)","fixture-new-owner-password")
+    tap("Create turf owner account",scroll=True)
+    wait("Turf owner dashboard",attempts=24)
+    enter("Turf name","NativeQATurf",scroll=True)
+    enter("Locality","NativeQA",scroll=True)
+    tap("Create listing draft",scroll=True)
+    tap("Refresh my turfs",scroll=True)
+    tap("Complete & publish listing",scroll=True)
+    screenshot("15-native-owner-registration-and-draft")
+    newowner=api("auth/login",{"email":"native-owner@example.invalid","password":"fixture-new-owner-password"})["token"]
+    newturf=next(t for t in api("partner/turfs",token=newowner) if t["name"]=="NativeQATurf")
+    assert not newturf["approved"] and newturf["locality"]=="NativeQA"
+    print("PASS native turf owner registration and persistent listing draft",flush=True)
+    # Exercise the real system photo picker with a repository-owned QA photo.
+    # No production listing or real user data is created.
+    enter("Physical ground name","NativeCourt",scroll=True,replace=True)
+    enter("Description","Fictional native owner test",scroll=True)
+    enter("Hourly price in INR","1700",scroll=True)
+    tap("Football",scroll=True)
+    adb("shell","mkdir","-p","/sdcard/DCIM/Camera")
+    adb("push","mobile/assets/welcome-reference.webp","/sdcard/DCIM/Camera/qa-turf.webp")
+    adb("shell","am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/DCIM/Camera/qa-turf.webp")
+    time.sleep(3)
+    tap("Choose turf photo",scroll=True)
+    # Android Photo Picker exposes the thumbnail as a media-grid node. Select
+    # only the fixture thumbnail on this clean emulator, never a coordinate guess.
+    picked=False
+    for _ in range(18):
+        tree=ui()
+        choices=[]
+        for node in tree.iter("node"):
+            desc=(node.get("content-desc") or "").casefold()
+            rid=(node.get("resource-id") or "").casefold()
+            if "qa-turf" in desc or ("photo" in desc and ("taken" in desc or "image" in desc)) or "icon_thumbnail" in rid or "photo_grid_item" in rid:
+                bounds=list(map(int,re.findall(r"\d+",node.get("bounds",""))))
+                if len(bounds)==4 and bounds[2]-bounds[0]>30 and bounds[3]-bounds[1]>30:
+                    choices.append(bounds)
+        if choices:
+            x1,y1,x2,y2=choices[0]
+            screenshot("15b-system-photo-picker")
+            adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
+            picked=True
+            break
+        if find(tree,"Browse"):
+            tap("Browse")
+        time.sleep(1)
+    if not picked:
+        screenshot("failed-photo-picker")
+        raise AssertionError("QA fixture photo not found in Android photo picker")
+    time.sleep(2)
+    if find(ui(),"Add",True):
+        tap("Add",partial=True)
+    tap("Publish turf",scroll=True)
+    bring_into_view("Published",partial=True)
+    for _ in range(15):
+        published=api("turfs/"+str(newturf["id"])+"/profile")
+        if published.get("grounds"): break
+        time.sleep(1)
+    assert published["grounds"][0]["hourly_paise"]==170000 and "Football" in published["grounds"][0]["sports"]
+    screenshot("15c-native-owner-published")
+    print("PASS native owner photo, sport, price and listing publication",flush=True)
+
+    tap("Profile")
+    tap("Sign out")
+    wait("Welcome back")
+    tap("Create an account",scroll=True)
+    enter("Email","native-player@example.invalid")
+    enter("Password (12+ characters)","fixture-new-player-password")
+    tap("Register",scroll=True)
+    wait("Find your turf",attempts=24)
+    newplayer=api("auth/login",{"email":"native-player@example.invalid","password":"fixture-new-player-password"})["token"]
+    screenshot("16-native-player-registration")
+    # Book from the native discovery screen without any gateway transaction.
+    enter("Search turf, locality or sport","AndroidQARenamed",scroll=True,replace=True)
+    tap("AndroidQARenamed",scroll=True)
+    enter("Booking date YYYY-MM-DD",date,scroll=True,replace=True)
+    tap("Find available slots",scroll=True)
+    tap("Reserve",scroll=True)
+    wait("Booking Details",attempts=24)
+    records=api("bookings",token=newplayer)
+    assert len(records)==1 and records[0]["status"]=="held" and not records[0]["review_eligible"]
+    screenshot("17-native-reservation")
+    print("PASS native player signup and reservation hold; no payment, review not eligible",flush=True)
+
+    # Completed-payment fixtures are SQL-only, isolated in the disposable CI DB.
+    # They do not contact a provider or simulate actual money.
+    assert os.environ.get("DATABASE_URL")=="postgresql://postgres:qa-only@localhost:5432/turfconnect_qa"
+    uid=int(api("session",token=newplayer)["id"])
+    def completed_fixture(days):
+        sql=f"""WITH b AS (INSERT INTO bookings(ground_id,user_id,slot,status,total_paise,commission_bps,advance_paise)
+        VALUES({ground},{uid},tstzrange(now()-interval '{days} days',now()-interval '{days} days'+interval '1 hour','[)'),'completed',190000,1000,19000)
+        RETURNING id) INSERT INTO payments(booking_id,provider_payment_id,amount_paise,status)
+        SELECT id,'fixture-native-review-'||id,19000,'captured' FROM b RETURNING booking_id"""
+        return int(subprocess.check_output(["psql",os.environ["DATABASE_URL"],"-Atq","-v","ON_ERROR_STOP=1","-c",sql]).decode().strip())
+    first=completed_fixture(1)
+    second=completed_fixture(2)
+    assert all(b["review_eligible"] for b in api("bookings",token=newplayer) if int(b["id"]) in (first,second))
+    tap("Back")
+    tap("Bookings")
+    tap("Refresh bookings",scroll=True)
+    tap("Write verified review for booking "+str(first),scroll=True)
+    for label in ("Booking","Owner","Turf","Overall"):
+        tap(label+" rating 5",scroll=True)
+    tap("Yes",scroll=True)
+    enter("Optional comment","NativeQAReview",scroll=True)
+    tap("Submit review",scroll=True)
+    wait("Verified review submitted",attempts=18)
+    assert any(r["comment"]=="NativeQAReview" for r in api("turfs/"+str(turf["id"])+"/reviews"))
+    assert not next(b for b in api("bookings",token=newplayer) if int(b["id"])==first)["review_eligible"]
+    screenshot("18-native-verified-review")
+    # The second booking has its own link; submit once, reject replay.
+    tap("Share one-use verified review link for booking "+str(second),scroll=True)
+    time.sleep(2)
+    screenshot("19-native-review-share")
+    adb("shell","input","keyevent","4")
+    review=api(f"bookings/{second}/review-link",{},newplayer)
+    assert review==api(f"bookings/{second}/review-link",{},newplayer)
+    tokenpath="review-links/"+review["path"].split("/")[-1]
+    assert api(tokenpath)["turf"]=="AndroidQARenamed"
+    survey={"bookingRating":5,"ownerRating":5,"turfRating":5,"overallRating":5,"recommend":True,"comment":"QA one-use review"}
+    assert api(tokenpath,survey)["verified"]
+    try:
+        api(tokenpath,survey)
+        raise AssertionError("Review link replay was accepted")
+    except urllib.error.HTTPError as error:
+        assert error.code==409
+    assert not next(b for b in api("bookings",token=newplayer) if int(b["id"])==second)["review_eligible"]
+    print("PASS native verified survey, share link, persistent review and rejected replay",flush=True)
+    Path("expanded-result.txt").write_text("passed\n")
 
 except Exception:
     screenshot("error")

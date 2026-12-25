@@ -1,4 +1,4 @@
-name: Publish TurfConnect v0.1.8 Android preview
+name: Publish TurfConnect v0.1.9 Android preview
 on:
   workflow_run:
     workflows: ["TurfConnect Android install and discovery QA"]
@@ -35,10 +35,12 @@ jobs:
           test "$(gh api repos/$GH_REPO/actions/runs/$BUILD_RUN --jq .conclusion)" = success
           test "$(gh api repos/$GH_REPO/actions/runs/$BUILD_RUN --jq .name)" = "Android preview APK"
           test "$(gh api repos/$GH_REPO/actions/runs/$BUILD_RUN --jq .head_branch)" = main
-          test "$(gh api "repos/$GH_REPO/contents/mobile/app.json?ref=$BUILD_SHA" --jq .content | base64 -d | jq -r .expo.version)" = '0.1.8'
+          test "$(gh api "repos/$GH_REPO/contents/mobile/app.json?ref=$BUILD_SHA" --jq .content | base64 -d | jq -r .expo.version)" = '0.1.9'
           test "$(gh run list --repo "$GH_REPO" --workflow integration-qa.yml --commit "$BUILD_SHA" --json status,conclusion --jq 'any(.[]; .status=="completed" and .conclusion=="success")')" = true
           test "$(cat qa/tracking-result.txt)" = passed
           test "$(cat qa/operations-result.txt)" = passed
+          test "$(cat qa/expanded-result.txt)" = passed
+          test "$(gh api repos/$GH_REPO/git/ref/heads/main --jq .object.sha)" = "$BUILD_SHA"
           gh run view "$QA_RUN" --repo "$GH_REPO" --log > qa.log
           grep -q "$BUILD_RUN" qa.log
           printf 'BUILD_RUN=%s\nBUILD_SHA=%s\n' "$BUILD_RUN" "$BUILD_SHA" >> "$GITHUB_ENV"
@@ -53,13 +55,13 @@ jobs:
           set -euo pipefail
           apk="$(find apk -name '*.apk' -print -quit)"
           test -n "$apk"
-          cp "$apk" TurfConnect-v0.1.8.apk
-          sha256sum TurfConnect-v0.1.8.apk > TurfConnect-v0.1.8.apk.sha256
-          if gh release view v0.1.8-preview --repo "$GH_REPO" >/dev/null 2>&1; then
+          cp "$apk" TurfConnect-v0.1.9.apk
+          sha256sum TurfConnect-v0.1.9.apk > TurfConnect-v0.1.9.apk.sha256
+          if gh release view v0.1.9-preview --repo "$GH_REPO" >/dev/null 2>&1; then
             echo 'Release already exists. Keeping verified asset.'
             exit 0
           fi
-          gh release create v0.1.8-preview TurfConnect-v0.1.8.apk TurfConnect-v0.1.8.apk.sha256 --repo "$GH_REPO" --target "$BUILD_SHA" --prerelease --title "TurfConnect Android v0.1.8 Preview" --notes "Native team creation and recruitment, owner listing/ground/calendar management, secure retained sessions, and cold-start recovery; tracking-only split contribution workflow preserved. Isolated Android emulator end-to-end and PostgreSQL integration checks passed. Razorpay remains disconnected; no real payments or payment-based booking confirmations."
-          gh release view v0.1.8-preview --repo "$GH_REPO" --json url,assets
+          gh release create v0.1.9-preview TurfConnect-v0.1.9.apk TurfConnect-v0.1.9.apk.sha256 --repo "$GH_REPO" --target "$BUILD_SHA" --prerelease --title "TurfConnect Android v0.1.9 Preview" --notes "Branded welcome, player and turf-owner registration, GPS/area discovery, verified reviews, team management, owner listing/ground/calendar management, and tracking-only split contribution workflow. Isolated Android emulator end-to-end and PostgreSQL integration checks passed. Razorpay remains disconnected; no real payments or payment-based booking confirmations."
+          gh release view v0.1.9-preview --repo "$GH_REPO" --json url,assets
 
 

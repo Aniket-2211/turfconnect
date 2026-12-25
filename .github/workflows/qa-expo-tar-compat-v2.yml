@@ -54,6 +54,18 @@ jobs:
           console.log('Expo tar 8 adapter applied');
           
           NODE
+      - name: Inspect and adapt Metro file-path image reader
+        run: |
+          grep -n -C 4 'image-size\|imageSize' node_modules/metro/src/Assets.js
+          node - <<'NODE'
+          const fs=require('node:fs');
+          const target=require('node:path').join(require('node:path').dirname(require.resolve('metro/package.json')),'src/Assets.js');
+          let s=fs.readFileSync(target,'utf8');
+          const pattern=/require\(["']image-size["']\)/g;
+          if(!pattern.test(s))throw Error('Metro image-size import not found');
+          s=s.replace(pattern,`((() => {const lib=require("image-size"); const imageSize=(arg,...rest)=>lib.imageSize(typeof arg==="string"?require("node:fs").readFileSync(arg):arg,...rest); return Object.assign(imageSize,lib,{default:imageSize,imageSize});})())`);
+          fs.writeFileSync(target,s);
+          NODE
       - run: |
           node --test tests/*.cjs
           npx tsc --noEmit --jsx react-jsx --esModuleInterop --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck App.tsx

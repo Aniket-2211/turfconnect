@@ -20,6 +20,6 @@ jobs:
       - run: |
           node -p 'require("expo/package.json").version'
           node -p 'require("@expo/cli/package.json").version'
-          sed -n '1,200p' node_modules/@expo/cli/build/src/prebuild/resolveLocalTemplate.js
+          sed -n '1,240p' node_modules/@expo/cli/build/src/utils/npm.js
           grep -R -l -E 'tar\(\)|require\("tar"\)' node_modules/@expo/cli/build/src --include='*.js' --exclude='*.map' | head -30
           for p in tar image-size postcss glob minimatch; do echo "$p"; npm view "$p" version; npm ls "$p" --all || true; done

@@ -1,0 +1,60 @@
+name: Validate secure Expo build compatibility (isolated)
+on:
+  push:
+    branches: ['qa/v018-dependency-audit-20261224']
+    paths: ['.github/workflows/qa-expo-tar-compat-v2.yml']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm pkg set dependencies.expo=54.0.38 overrides.tar=8.2.1 overrides.image-size=2.4.0 overrides.postcss=8.5.35 'overrides.glob@>=13=15.0.12' 'overrides.minimatch@>=7=11.0.23'
+          npm install --no-fund
+          npm audit --audit-level=low
+      - name: Apply locked API compatibility adapter
+        run: |
+          node - <<'NODE'
+          const fs=require('node:fs');
+          const path=require('node:path');
+          const expoCliRoot=path.dirname(require.resolve('@expo/cli/package.json'));
+          const cliVersion=require('@expo/cli/package.json').version;
+          if(cliVersion!=='54.0.28')throw Error('Unexpected Expo CLI version: '+cliVersion);
+          const target=path.join(expoCliRoot,'build/src/utils/npm.js');
+          const original=fs.readFileSync(target,'utf8');
+          const before=`    await pipeline(stream, transformStream, (0, _tar().extract)({
+                  cwd,
+                  filter,
+                  onentry: (0, _createFileTransform.createEntryResolver)(name),
+                  strip: strip ?? 1
+              }, fileList));`;
+          const after=`    // TurfConnect: tar 8 consumes an input stream rather than returning a Writable.
+              await Promise.all([
+                  pipeline(stream, transformStream),
+                  (0, _tar().extract)({
+                      input: transformStream,
+                      cwd,
+                      filter,
+                      onEntry: (0, _createFileTransform.createEntryResolver)(name),
+                      strip: strip ?? 1
+                  }, fileList)
+              ]);`;
+          if(original.includes(after)){console.log('Expo tar 8 adapter already applied');process.exit(0)}
+          if(!original.includes(before)||original.split(before).length!==2)throw Error('Expected Expo archive adapter not found; refusing to patch');
+          fs.writeFileSync(target,original.replace(before,after));
+          console.log('Expo tar 8 adapter applied');
+          NODE
+      - run: |
+          node --test tests/*.cjs
+          npx tsc --noEmit --jsx react-jsx --esModuleInterop --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck App.tsx
+          npx expo prebuild --platform android --no-install
+          npx expo export --platform android --output-dir /tmp/tc-bundle

@@ -152,9 +152,20 @@ try:
     tap("Clear location preference",scroll=True)
     adb("shell","pm","grant","com.turfconnect.preview","android.permission.ACCESS_COARSE_LOCATION")
     adb("shell","pm","grant","com.turfconnect.preview","android.permission.ACCESS_FINE_LOCATION")
-    adb("emu","geo","fix","73.80","18.60")
+    adb("shell","cmd","location","set-location-enabled","true")
     tap("Near me",scroll=True)
-    wait("Nearest to current location",attempts=30)
+    # Inject fresh GPS fixes while the native location request is listening.
+    # A single fix before subscription can be lost on a cold emulator.
+    for _ in range(30):
+        adb("emu","geo","fix","73.80","18.60")
+        if find(ui(),"Nearest to current location"):
+            break
+        time.sleep(1)
+    else:
+        print(adb("shell","dumpsys","location").decode(errors="replace"),flush=True)
+        screenshot("failed-gps")
+        raise AssertionError("Native GPS request did not resolve")
+    wait("Nearest to current location")
     bring_into_view("km away",partial=True)
     rows=api("turfs?nearLat=18.60&nearLon=73.80")
     assert any(float(row["distance_km"])<1 for row in rows if row["name"]=="Android QA fictional turf")

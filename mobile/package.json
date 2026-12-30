@@ -25,10 +25,11 @@
     "typescript": "~5.9.2"
   },
   "overrides": {
-    "tar": "8.2.1",
+    "tar": "8.2.2",
     "image-size": "2.4.0",
     "postcss": "8.5.35",
     "glob@>=13": "15.0.12",
-    "minimatch@>=7": "11.0.23"
+    "minimatch@>=7": "11.0.25",
+    "node-forge": "1.6.0"
   }
 }

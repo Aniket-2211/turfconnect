@@ -89,10 +89,17 @@ def tap(label, partial=False, scroll=False):
 def enter(label,text,scroll=False,replace=False):
     tap(label,scroll=scroll)
     if replace:
-        adb("shell","input","keyevent","123")
-        adb("shell","input","keyevent",*(["67"]*40))
+        # Wait for IME focus, then select all using Android keyboard shortcuts.
+        time.sleep(1)
+        adb("shell","input","keycombination","113","29")
+        adb("shell","input","keyevent","67")
+        time.sleep(.5)
     if text:
         adb("shell","input","text",text)
+    if replace and label == "Search turf, locality or sport":
+        expected=text.replace("%s"," ")
+        node=wait(label)[0]
+        assert node.get("text","") == (expected or label), "Search input did not match requested text: "+str(node.get("text"))
     adb("shell","input","keyevent","4")
     time.sleep(.6)
 
@@ -415,6 +422,7 @@ try:
     screenshot("16-native-player-registration")
     # Book from the native discovery screen without any gateway transaction.
     enter("Search turf, locality or sport","AndroidQARenamed",scroll=True,replace=True)
+    wait("AndroidQARenamed")
     tap("AndroidQARenamed",scroll=True)
     enter("Booking date YYYY-MM-DD",date,scroll=True,replace=True)
     tap("Find available slots",scroll=True)

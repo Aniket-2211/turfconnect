@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
+import {randomBytes} from 'node:crypto';
+import {capture,expireHeld} from '../src/checkout.js';
 import {spawn} from 'node:child_process';
 
 test('isolated owner calendar, listing management, recruitment, matches and session revocation',{skip:!process.env.QA_DATABASE_URL,timeout:90000},async()=>{
@@ -76,5 +78,22 @@ test('isolated owner calendar, listing management, recruitment, matches and sess
  await ok('session/logout',{},signed);assert.equal((await call('session',undefined,signed)).status,401);
  assert.equal((await ok('session',undefined,player)).role,'customer');
  assert.equal((await db.query('SELECT count(*)::int AS n FROM payments WHERE booking_id=$1',[booking.id])).rows[0].n,0);
+ // A partially paid sandbox split must not confirm the reservation, and every
+ // captured contribution must be flagged when the hold expires.
+ const nextSlot=(await ok(cal,undefined,owner)).find((x:any)=>x.available);
+ const partial=await ok('bookings/reserve',{groundId:gid,start:nextSlot.start,end:nextSlot.end},captain);
+ const first=Math.floor(partial.advancePaise/2),second=partial.advancePaise-first;
+ const partOrder='order_QAexpired1',lateOrder='order_QAexpired2';
+ await db.query("INSERT INTO split_shares(booking_id,token,position,amount_paise,mode,provider_order_id) VALUES($1,$2,1,$3,'test',$4),($1,$5,2,$6,'test',$7)",[partial.id,randomBytes(32).toString('hex'),first,partOrder,randomBytes(32).toString('hex'),second,lateOrder]);
+ assert.equal(await capture(db,'qa-expiry-first',{id:'pay_QAexpired1',order_id:partOrder,amount:first,currency:'INR',status:'captured'}),'partial');
+ assert.equal((await db.query('SELECT status FROM bookings WHERE id=$1',[partial.id])).rows[0].status,'held');
+ await db.query("UPDATE bookings SET expires_at=now()-interval '1 second' WHERE id=$1",[partial.id]);
+ await expireHeld(db,gid);
+ assert.equal((await db.query('SELECT status FROM bookings WHERE id=$1',[partial.id])).rows[0].status,'expired');
+ assert.equal((await db.query('SELECT status FROM payments WHERE booking_id=$1',[partial.id])).rows[0].status,'refund_required');
+ assert.equal(await capture(db,'qa-expiry-late',{id:'pay_QAexpired2',order_id:lateOrder,amount:second,currency:'INR',status:'captured'}),'refund_required');
+ assert.equal(await capture(db,'qa-expiry-replay',{id:'pay_QAexpired2',order_id:lateOrder,amount:second,currency:'INR',status:'captured'}),'duplicate');
+ assert.equal((await db.query("SELECT count(*)::int AS n FROM payments WHERE booking_id=$1 AND status='refund_required'",[partial.id])).rows[0].n,2);
+ assert.equal((await db.query('SELECT status FROM bookings WHERE id=$1',[partial.id])).rows[0].status,'expired');
  }finally{child.kill();await db.end()}
 });

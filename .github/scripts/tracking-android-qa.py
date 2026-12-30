@@ -287,7 +287,7 @@ try:
     screenshot("10-team-joined")
     print("PASS native team recruitment and membership persisted",flush=True)
     tap("Owner")
-    tap("Edit published listing",scroll=True)
+    tap("Edit published listing — Android QA fictional turf",scroll=True)
     enter("Listing name","AndroidQARenamed",scroll=True,replace=True)
     tap("Save listing details",scroll=True)
     for _ in range(15):
@@ -296,7 +296,7 @@ try:
         time.sleep(1)
     assert changed["name"]=="AndroidQARenamed"
     screenshot("11-published-listing-edited")
-    tap("Edit ground settings",scroll=True)
+    tap("Edit ground settings — Court A",scroll=True)
     enter("Hourly price in INR","1900",scroll=True,replace=True)
     tap("Save ground settings",scroll=True)
     for _ in range(15):
@@ -305,7 +305,7 @@ try:
         time.sleep(1)
     assert changed["grounds"][0]["hourly_paise"]==190000
     screenshot("12-ground-settings")
-    tap("Manage calendar",scroll=True)
+    tap("Manage calendar — Court A",scroll=True)
     # Use a known future day to eliminate dependence on wall clock.
     enter("Calendar date",date,scroll=True,replace=True)
     tap("Load calendar",scroll=True)

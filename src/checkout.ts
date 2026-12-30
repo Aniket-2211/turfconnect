@@ -1,5 +1,19 @@
-import {createHmac,timingSafeEqual} from 'node:crypto';import type {Pool} from 'pg';
+import {createHmac,timingSafeEqual} from 'node:crypto';import type {Pool,PoolClient} from 'pg';
 export function validSignature(raw:Buffer,signature:string,secret:string){if(!/^[a-f0-9]{64}$/i.test(signature)||!secret)return false;return timingSafeEqual(Buffer.from(signature,'hex'),createHmac('sha256',secret).update(raw).digest())}
+// Expiration releases the slot and flags every captured advance for refund review.
+export async function expireHeld(db:Pool|PoolClient,groundId?:number){
+ const borrowed='release' in db;
+ const c=borrowed?db:await db.connect();
+ try{
+  if(!borrowed)await c.query('BEGIN');
+  // Lock booking rows first, in the same transaction as the payment update.
+  await c.query("UPDATE bookings SET status='expired' WHERE status='held' AND expires_at<=now() AND ($1::bigint IS NULL OR ground_id=$1)",[groundId??null]);
+  // A separate statement also observes payments committed while acquiring the booking locks.
+  await c.query("UPDATE payments p SET status='refund_required' FROM bookings b WHERE p.booking_id=b.id AND b.status='expired' AND p.status='captured' AND ($1::bigint IS NULL OR b.ground_id=$1)",[groundId??null]);
+  if(!borrowed)await c.query('COMMIT');
+ }catch(e){if(!borrowed)await c.query('ROLLBACK');throw e}
+ finally{if(!borrowed)c.release()}
+}
 export async function capture(pool:Pool,eventId:string,payment:{id:string;order_id:string;amount:number;currency:string;status:string}){
  if(payment.currency!=='INR'||payment.status!=='captured'||!Number.isSafeInteger(payment.amount)||payment.amount<=0)throw Error('Invalid payment');
  const c=await pool.connect();try{await c.query('BEGIN');
@@ -17,8 +31,8 @@ export async function capture(pool:Pool,eventId:string,payment:{id:string;order_
  const total=(await c.query('SELECT COALESCE(sum(amount_paise) FILTER (WHERE paid_at IS NOT NULL),0)::int AS paid FROM split_shares WHERE booking_id=$1',[b.id])).rows[0].paid;
  if(total===b.advance_paise)await c.query("UPDATE bookings SET status='confirmed' WHERE id=$1",[b.id]);else result='partial';
  }else if(valid)await c.query("UPDATE bookings SET status='confirmed' WHERE id=$1",[b.id]);
- else if(b.status==='held'){
- await c.query("UPDATE bookings SET status='expired' WHERE id=$1",[b.id]);
+ else if(b.status==='held'||b.status==='expired'){
+ if(b.status==='held')await c.query("UPDATE bookings SET status='expired' WHERE id=$1",[b.id]);
  await c.query("UPDATE payments SET status='refund_required' WHERE booking_id=$1 AND status='captured'",[b.id]);
  }
  await c.query('COMMIT');return result;

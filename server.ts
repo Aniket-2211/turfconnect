@@ -1,3 +1,4 @@
+import {expireHeld} from './src/checkout.js';
 import {queryCoords} from './src/turf-location.js';
 import {ownerManagementRoutes} from './src/owner-management.js';
 import {teamRoutes} from './src/teams.js';
@@ -36,7 +37,7 @@ import express from 'express';import pg from 'pg';import {quote} from './src/pri
 app.post('/api/quote',(req,res)=>{try{res.json(quote(req.body.totalPaise,req.body.commissionBps))}catch{res.status(400).json({error:'Invalid quote'})}});registerRoutes(app,db);partnerRoutes(app,db);ownerManagementRoutes(app,db);paymentRoutes(app,db);receiptRoutes(app,db);availabilityRoutes(app,db);communityRoutes(app,db);teamRoutes(app,db);reviewRoutes(app,db);splitRoutes(app,db);linksRoutes(app,db);hostedCheckout(app,db);app.get(['/turf/:id','/split/:token','/review/:token','/checkout/:order/:proof'],(_req,res)=>{res.set('Referrer-Policy','no-referrer').set('Cache-Control','no-store').sendFile(resolve('public/link.html'))});app.use(express.static('public'));async function start(){
  const c=await db.connect();
  try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(81022110)');await c.query(await readFile(resolve('db/010_share_links.sql'),'utf8'));await c.query(await readFile(resolve('db/011_tracking_only_splits.sql'),'utf8'));await c.query(await readFile(resolve('db/012_team_management.sql'),'utf8'));await c.query(await readFile(resolve('db/013_turf_location.sql'),'utf8'));if(!config())await c.query("UPDATE split_shares s SET mode='tracking' FROM bookings b WHERE b.id=s.booking_id AND b.status='held' AND b.expires_at>now() AND s.mode='test' AND NOT EXISTS(SELECT 1 FROM checkout_orders o WHERE o.booking_id=b.id) AND NOT EXISTS(SELECT 1 FROM split_shares x WHERE x.booking_id=b.id AND (x.provider_order_id IS NOT NULL OR x.provider_payment_id IS NOT NULL OR x.paid_at IS NOT NULL))");await c.query('COMMIT')}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
- const expire=()=>db.query("UPDATE bookings SET status='expired' WHERE status='held' AND expires_at<=now()").catch(()=>console.error('Booking expiry sweep failed'));
+ const expire=()=>expireHeld(db).catch(()=>console.error('Booking expiry sweep failed'));
  await expire();setInterval(expire,60000).unref();
  app.listen(Number(process.env.PORT||3000),'0.0.0.0');
 }

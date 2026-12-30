@@ -422,8 +422,20 @@ try:
     screenshot("16-native-player-registration")
     # Book from the native discovery screen without any gateway transaction.
     enter("Search turf, locality or sport","AndroidQARenamed",scroll=True,replace=True)
-    wait("AndroidQARenamed")
-    tap("AndroidQARenamed",scroll=True)
+    # Dismiss IME and wait for the actual result, not the matching EditText.
+    for _ in range(12):
+        tree=ui()
+        result=next((n for n in tree.iter("node") if n.get("text")=="AndroidQARenamed" and n.get("class")!="android.widget.EditText" and n.get("content-desc")!="Search turf, locality or sport"),None)
+        if result is not None:
+            bounds=list(map(int,re.findall(r"\d+",result.get("bounds",""))))
+            if len(bounds)==4 and bounds[2]>bounds[0] and bounds[3]>bounds[1]:
+                adb("shell","input","tap",str((bounds[0]+bounds[2])//2),str((bounds[1]+bounds[3])//2))
+                break
+        time.sleep(1)
+    else:
+        screenshot("failed-booking-search-result")
+        raise AssertionError("Actual turf search result not visible")
+    wait("Booking date YYYY-MM-DD")
     enter("Booking date YYYY-MM-DD",date,scroll=True,replace=True)
     tap("Find available slots",scroll=True)
     tap("Reserve",scroll=True)

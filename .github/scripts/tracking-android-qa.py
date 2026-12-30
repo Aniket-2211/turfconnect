@@ -154,12 +154,19 @@ try:
     adb("shell","pm","grant","com.turfconnect.preview","android.permission.ACCESS_FINE_LOCATION")
     adb("shell","cmd","location","set-location-enabled","true")
     tap("Near me",scroll=True)
+    # Confirm the explicit action really started, not just an unrelated scroll.
+    state=ui()
+    assert find(state,"Finding location…") or find(state,"Nearest to current location"), "Near me did not initiate native location"
+    screenshot("02b-gps-request")
     # Inject fresh GPS fixes while the native location request is listening.
     # A single fix before subscription can be lost on a cold emulator.
-    for _ in range(30):
-        adb("emu","geo","fix","73.80","18.60")
+    for _ in range(12):
+        result=adb("emu","geo","fix","73.80","18.60").decode(errors="replace").strip()
+        assert "OK" in result, result
         if find(ui(),"Nearest to current location"):
             break
+        if find(ui(),"Location unavailable",partial=True):
+            raise AssertionError("Native provider returned no fix")
         time.sleep(1)
     else:
         print(adb("shell","dumpsys","location").decode(errors="replace"),flush=True)
@@ -170,6 +177,9 @@ try:
     rows=api("turfs?nearLat=18.60&nearLon=73.80")
     assert any(float(row["distance_km"])<1 for row in rows if row["name"]=="Android QA fictional turf")
     bring_into_view("Android QA fictional turf")
+    # Both the displayed distance and API ranking must agree with the injected GPS.
+    bring_into_view("0.0 km away",partial=True)
+    assert rows[0]["name"]=="Android QA fictional turf"
     screenshot("02c-nearby-discovery")
     tap("Clear location preference",scroll=True)
     enter("Search turf, locality or sport","Android",scroll=True)

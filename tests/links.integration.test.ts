@@ -13,7 +13,7 @@ test('split preserves total paise and gateway proof rejects tampering',()=>{
 test('isolated PostgreSQL HTTP workflow: publish, hold, split, capture, receipt, review', {skip:!process.env.QA_DATABASE_URL,timeout:60000}, async()=>{
  const db=new pg.Pool({connectionString:process.env.QA_DATABASE_URL});
  const port=3317,base='http://127.0.0.1:'+port;
- const child=spawn(process.execPath,['--import','tsx','server.ts'],{env:{...process.env,PORT:String(port),DATABASE_URL:process.env.QA_DATABASE_URL,RAZORPAY_KEY_ID:'rzp_test_FICTIONAL',RAZORPAY_KEY_SECRET:'fixture-only'},stdio:'inherit'});
+ const child=spawn(process.execPath,['--import','tsx','server.ts'],{env:{...process.env,PORT:String(port),DATABASE_URL:process.env.QA_DATABASE_URL,RAZORPAY_KEY_ID:'rzp_test_FICTIONAL',RAZORPAY_KEY_SECRET:'fixture-only',RAZORPAY_WEBHOOK_SECRET:'fixture-webhook-only'},stdio:'inherit'});
  async function call(path:string,body?:unknown,token?:string){const r=await fetch(base+'/api/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',Authorization:token?'Bearer '+token:''},body:body===undefined?undefined:JSON.stringify(body)});const raw=await r.text();let data;try{data=JSON.parse(raw)}catch{data=raw}return {status:r.status,data}}
  async function ok(path:string,body?:unknown,token?:string){const r=await call(path,body,token);assert.ok(r.status>=200&&r.status<300,path+': '+JSON.stringify(r));return r.data}
  try{
@@ -53,7 +53,12 @@ test('isolated PostgreSQL HTTP workflow: publish, hold, split, capture, receipt,
  await db.query('INSERT INTO checkout_orders(booking_id,provider_order_id,amount_paise) VALUES($1,$2,$3)',[b2.id,'order_QANORMAL',b2.advancePaise]);
  const normal={id:'pay_QANORMAL',order_id:'order_QANORMAL',amount:b2.advancePaise,currency:'INR',status:'captured'};
  await assert.rejects(capture(db,'wrong-amount',{...normal,amount:normal.amount+1}));
- assert.equal(await capture(db,'normal',normal),'captured');assert.equal(await capture(db,'normal-retry',normal),'duplicate');
+ const webhookBody=JSON.stringify({event:'payment.captured',payload:{payment:{entity:normal}}});
+ const postWebhook=(signature:string)=>fetch(base+'/api/payments/webhook',{method:'POST',headers:{'Content-Type':'application/json','x-razorpay-signature':signature,'x-razorpay-event-id':'qa-normal-webhook'},body:webhookBody});
+ assert.equal((await postWebhook('0'.repeat(64))).status,401);
+ assert.equal((await postWebhook(sign(webhookBody,'fixture-webhook-only'))).status,200);
+ assert.equal((await postWebhook(sign(webhookBody,'fixture-webhook-only'))).status,200);
+ assert.equal(await capture(db,'normal-retry',normal),'duplicate');
  assert.equal((await ok('bookings',undefined,player)).find((r:any)=>r.id===b2.id).status,'confirmed');
  // Partial advance must never confirm a booking; expiration flags test payments for refund review.
  const slot2=slots.find((s:any)=>s.available&&s.start!==slot.start);

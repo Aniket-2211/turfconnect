@@ -435,7 +435,7 @@ try:
     else:
         screenshot("failed-booking-search-result")
         raise AssertionError("Actual turf search result not visible")
-    wait("Booking date YYYY-MM-DD")
+    bring_into_view("Booking date YYYY-MM-DD")
     enter("Booking date YYYY-MM-DD",date,scroll=True,replace=True)
     tap("Find available slots",scroll=True)
     tap("Reserve",scroll=True)

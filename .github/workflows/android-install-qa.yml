@@ -113,6 +113,7 @@ jobs:
             operations-result.txt
             expanded-result.txt
             policy-result.txt
+            listing-recovery-result.txt
             live-health.json
             qa-screens/*.png
           if-no-files-found: warn

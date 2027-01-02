@@ -13,7 +13,7 @@
         ],
         [
           "Information you provide",
-          "We process account email addresses, authentication information, booking details, team and player display names, contributions, reviews and support communications. Turf owners provide listing names, localities, photos, sports, pricing, business hours and optional coordinates. Do not submit other people's personal information or photos unless you have permission."
+          "We process account email addresses, authentication information, booking details, team and player display names, contributions, reviews and support communications. Turf owners provide listing names, localities, venue addresses, photos, sports, pricing, business hours and optional coordinates. Do not submit other people's personal information or photos unless you have permission."
         ],
         [
           "Location and device information",
@@ -29,7 +29,7 @@
         ],
         [
           "Security, service providers and retention",
-          "We use service providers for hosting, database storage and, when enabled, payment processing. Account passwords are stored as hashes and the Android app stores session tokens using secure storage. We retain information as needed to operate the service, maintain records, prevent misuse, resolve disputes and meet applicable requirements. No system can guarantee absolute security."
+          "We use service providers for hosting, database storage and, when enabled, payment processing. Account passwords are stored as hashes and the Android app stores session tokens using secure storage. We retain information as needed to operate the service, maintain records, prevent misuse, resolve disputes and meet applicable requirements. No system can guarantee absolute security. When password recovery is enabled, an email delivery service sends the one-time link to your registered account. Reset tokens are stored as hashes and expire after 30 minutes."
         ],
         [
           "Your choices and privacy requests",

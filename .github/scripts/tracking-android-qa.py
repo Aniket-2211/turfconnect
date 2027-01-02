@@ -136,6 +136,9 @@ try:
         print("Production emulator network unavailable; runner verified hosted endpoint. Native functional test uses isolated backend.",flush=True)
     launch("isolated-apk")
     wait("Welcome back")
+    tap("Forgot password?",scroll=True)
+    bring_into_view("Enter a valid email address")
+    screenshot("00a-forgot-password")
     tap("Privacy Policy",scroll=True)
     wait("Privacy Policy")
     bring_into_view("Razorpay and payments")
@@ -365,13 +368,14 @@ try:
     wait("Turf owner dashboard",attempts=24)
     enter("Turf name","NativeQATurf",scroll=True)
     enter("Locality","NativeQA",scroll=True)
+    enter("Street, landmark, city","Native%sQA%sStreet",scroll=True)
     tap("Create listing draft",scroll=True)
     tap("Refresh my turfs",scroll=True)
     tap("Complete & publish listing",scroll=True)
     screenshot("15-native-owner-registration-and-draft")
     newowner=api("auth/login",{"email":"native-owner@example.invalid","password":"fixture-new-owner-password"})["token"]
     newturf=next(t for t in api("partner/turfs",token=newowner) if t["name"]=="NativeQATurf")
-    assert not newturf["approved"] and newturf["locality"]=="NativeQA"
+    assert not newturf["approved"] and newturf["locality"]=="NativeQA" and newturf["address"]=="Native QA Street"
     print("PASS native turf owner registration and persistent listing draft",flush=True)
     # Exercise the real system photo picker with a repository-owned QA photo.
     # No production listing or real user data is created.
@@ -412,6 +416,35 @@ try:
     time.sleep(2)
     if find(ui(),"Add",True):
         tap("Add",partial=True)
+    tap("Add another photo",scroll=True)
+    # Android Photo Picker exposes the thumbnail as a media-grid node. Select
+    # only the fixture thumbnail on this clean emulator, never a coordinate guess.
+    picked=False
+    for _ in range(18):
+        tree=ui()
+        choices=[]
+        for node in tree.iter("node"):
+            desc=(node.get("content-desc") or "").casefold()
+            rid=(node.get("resource-id") or "").casefold()
+            if "qa-turf" in desc or ("photo" in desc and ("taken" in desc or "image" in desc)) or "icon_thumbnail" in rid or "photo_grid_item" in rid:
+                bounds=list(map(int,re.findall(r"\d+",node.get("bounds",""))))
+                if len(bounds)==4 and bounds[2]-bounds[0]>30 and bounds[3]-bounds[1]>30:
+                    choices.append(bounds)
+        if choices:
+            x1,y1,x2,y2=choices[0]
+            screenshot("15b-second-photo-picker")
+            adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
+            picked=True
+            break
+        if find(tree,"Browse"):
+            tap("Browse")
+        time.sleep(1)
+    if not picked:
+        screenshot("failed-photo-picker")
+        raise AssertionError("QA fixture photo not found in Android photo picker")
+    time.sleep(2)
+    if find(ui(),"Add",True):
+        tap("Add",partial=True)
     tap("Publish turf",scroll=True)
     bring_into_view("Published",partial=True)
     for _ in range(15):
@@ -419,7 +452,9 @@ try:
         if published.get("grounds"): break
         time.sleep(1)
     assert published["grounds"][0]["hourly_paise"]==170000 and "Football" in published["grounds"][0]["sports"]
+    assert len(published["photo_gallery"])==2 and published["address"]=="Native QA Street"
     screenshot("15c-native-owner-published")
+    Path("listing-recovery-result.txt").write_text("passed\n")
     print("PASS native owner photo, sport, price and listing publication",flush=True)
 
     tap("Profile")

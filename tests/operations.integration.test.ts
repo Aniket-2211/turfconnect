@@ -29,10 +29,10 @@ test('isolated owner calendar, listing management, recruitment, matches and sess
  const player=(await ok('auth/register',{email:'ops-player@example.invalid',password:'fixture-player-password'})).token;
  const other=(await ok('auth/register',{email:'ops-other@example.invalid',password:'fixture-other-password'})).token;
  assert.equal((await ok('session',undefined,captain)).role,'customer');
- const t=await ok('partner/apply',{name:'Operations fictional turf',locality:'QA locality',location:{latitude:18.6,longitude:73.8}},owner);
+ const t=await ok('partner/apply',{name:'Operations fictional turf',locality:'QA locality',address:'QA Landmark Street',location:{latitude:18.6,longitude:73.8}},owner);
  const photo='data:image/png;base64,iVBORw0KGgo=';
- await ok('partner/turfs/'+t.id+'/publish',{photo,description:'QA turf',groundName:'QA Court',sports:['Football'],hourlyPaise:200000,opensHour:6,closesHour:22},owner);
- const profile=await ok('turfs/'+t.id+'/profile'),gid=Number(profile.grounds[0].id);
+ await ok('partner/turfs/'+t.id+'/publish',{photo,photos:[photo,'data:image/png;base64,iVBORw0KGgoAA='],description:'QA turf',groundName:'QA Court',sports:['Football'],hourlyPaise:200000,opensHour:6,closesHour:22},owner);
+ const profile=await ok('turfs/'+t.id+'/profile'),gid=Number(profile.grounds[0].id);assert.equal(profile.address,'QA Landmark Street');assert.equal(profile.photo_gallery.length,2);assert.equal(profile.photo_data,photo);assert.ok((await ok('turfs?search=QA%20Landmark')).some((x:any)=>String(x.id)===String(t.id)));
  assert.equal((await call('partner/turfs/'+t.id+'/edit',{name:'Unauthorized',locality:'QA',description:''},player)).status,403);
  await ok('partner/turfs/'+t.id+'/edit',{name:'Operations updated turf',locality:'QA locality',description:'Updated QA listing'},owner);
  const edit=await ok('turfs/'+t.id+'/profile');assert.equal(edit.name,'Operations updated turf');assert.equal(edit.description,'Updated QA listing');assert.equal(edit.photo_data,photo);

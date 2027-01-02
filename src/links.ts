@@ -9,7 +9,7 @@ const survey=z.object({bookingRating:rating,ownerRating:rating,turfRating:rating
 export function linksRoutes(app:Express,db:Pool){
  app.get('/api/turfs/:id/profile',async(req,res)=>{try{
  const id=z.coerce.number().int().positive().parse(req.params.id);
- const r=await db.query("SELECT t.id,t.name,t.locality,t.description,t.photo_data,COALESCE(json_agg(json_build_object('id',g.id,'name',g.name,'sports',COALESCE(g.supported_sports,ARRAY[g.sport]),'hourly_paise',g.hourly_paise,'opens_hour',g.opens_hour,'closes_hour',g.closes_hour)) FILTER(WHERE g.id IS NOT NULL),'[]') AS grounds FROM turfs t LEFT JOIN grounds g ON g.turf_id=t.id WHERE t.approved AND t.id=$1 GROUP BY t.id",[id]);
+ const r=await db.query("SELECT t.id,t.name,t.locality,t.description,t.photo_data,t.photo_gallery,t.address,COALESCE(json_agg(json_build_object('id',g.id,'name',g.name,'sports',COALESCE(g.supported_sports,ARRAY[g.sport]),'hourly_paise',g.hourly_paise,'opens_hour',g.opens_hour,'closes_hour',g.closes_hour)) FILTER(WHERE g.id IS NOT NULL),'[]') AS grounds FROM turfs t LEFT JOIN grounds g ON g.turf_id=t.id WHERE t.approved AND t.id=$1 GROUP BY t.id",[id]);
  if(!r.rowCount){res.sendStatus(404);return}res.json(r.rows[0]);
  }catch{res.sendStatus(400)}});
  app.post('/api/bookings/:id/review-link',async(req,res)=>{try{

@@ -4,7 +4,7 @@ import {ActivityIndicator,Image,Pressable,ScrollView,StyleSheet,Text,TextInput,u
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 export type EntryMode='player'|'owner';
-type Props={mode:EntryMode;setMode:(v:EntryMode)=>void;email:string;setEmail:(v:string)=>void;password:string;setPassword:(v:string)=>void;onAuth:(action:'login'|'register')=>void;onGuest:()=>void;notice:string;restoring:boolean;restoreNeeded:boolean;onRetry:()=>void;onForget:()=>void};
+type Props={mode:EntryMode;setMode:(v:EntryMode)=>void;email:string;setEmail:(v:string)=>void;password:string;setPassword:(v:string)=>void;onAuth:(action:'login'|'register')=>void;onForgot:()=>void;onGuest:()=>void;notice:string;restoring:boolean;restoreNeeded:boolean;onRetry:()=>void;onForget:()=>void};
 export function WelcomeScreen(p:Props){
  const {width}=useWindowDimensions();const [show,Show]=React.useState(false);const [create,Create]=React.useState(false);
  const owner=p.mode==='owner',heroWidth=Math.min(width,600);
@@ -21,7 +21,7 @@ export function WelcomeScreen(p:Props){
  <View style={s.field}><Ionicons name="lock-closed-outline" size={19} color="#103d2a"/><TextInput style={s.input} accessibilityLabel="Password (12+ characters)" placeholder="Password" placeholderTextColor="#777" secureTextEntry={!show} value={p.password} onChangeText={p.setPassword}/><Pressable hitSlop={8} accessibilityLabel={show?'Hide password':'Show password'} onPress={()=>Show(!show)}><Ionicons name={show?'eye-off-outline':'eye-outline'} size={21} color="#3b4b43"/></Pressable></View>
  {create&&<Text style={s.muted}>Use at least 12 characters for your password.{owner?' You can publish your turf after creating your account.':''}</Text>}
  <Pressable accessibilityRole="button" style={s.primary} onPress={()=>p.onAuth(create?'register':'login')}><Text style={s.white}>{create?(owner?'Create turf owner account':'Register'):'Sign in'}</Text></Pressable>
- <Pressable accessibilityRole="button" style={s.textButton} onPress={()=>Create(!create)}><Text style={s.label}>{create?'Already registered? Sign in':owner?'Register your turf':'Create an account'}</Text></Pressable>
+ {!create&&<Pressable accessibilityRole="button" style={s.textButton} onPress={p.onForgot}><Text style={s.label}>Forgot password?</Text></Pressable>}<Pressable accessibilityRole="button" style={s.textButton} onPress={()=>Create(!create)}><Text style={s.label}>{create?'Already registered? Sign in':owner?'Register your turf':'Create an account'}</Text></Pressable>
  {owner?<Text style={s.muted}>No separate registration fee. Existing commission and booking rules apply; no online payment is collected now.</Text>:<><View style={s.dividerRow}><View style={s.line}/><Text style={s.muted}>or</Text><View style={s.line}/></View><Pressable accessibilityRole="button" style={s.outline} onPress={p.onGuest}><Ionicons name="person-outline" size={20} color="#105d39"/><Text style={s.label}>Continue as guest</Text></Pressable></>}
  </>}
  {!!p.notice&&<Text accessibilityLiveRegion="polite" style={s.muted}>{p.notice}</Text>}

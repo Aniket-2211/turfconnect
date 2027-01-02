@@ -1,0 +1,163 @@
+{
+  "updated": "2 January 2027",
+  "supportEmail": "aniketdhandore55@gmail.com",
+  "policies": [
+    {
+      "slug": "privacy-policy",
+      "label": "Privacy Policy",
+      "title": "Privacy Policy",
+      "sections": [
+        [
+          "Who we are",
+          "TurfConnect is a sports facility discovery and booking platform operated by Aniket Dhandore in Pune, Maharashtra, India. This policy explains how we handle information in the TurfConnect website and Android app."
+        ],
+        [
+          "Information you provide",
+          "We process account email addresses, authentication information, booking details, team and player display names, contributions, reviews and support communications. Turf owners provide listing names, localities, photos, sports, pricing, business hours and optional coordinates. Do not submit other people's personal information or photos unless you have permission."
+        ],
+        [
+          "Location and device information",
+          "If you choose Near me or use the owner location button, the app requests foreground location permission to find nearby turfs or map a listing. Location is not required to browse; you can search by area instead. Published turf coordinates and listing information are visible to users. Our hosting and service providers may process technical request and security logs."
+        ],
+        [
+          "How we use and share information",
+          "We use information to authenticate accounts, show listings and nearby facilities, manage bookings and contributions, enable teams, publish verified reviews, respond to support requests and maintain security. Relevant booking details are available to the booking organizer and venue owner. Public listings, shared contribution links and published reviews may be viewed by people who have access to them. Protect private links and share them only with intended recipients."
+        ],
+        [
+          "Razorpay and payments",
+          "Online payments are currently disabled for this preview. If payment services are approved and activated, Razorpay will process the online booking advance through its hosted checkout. Razorpay may receive the amount, order identifiers and payment information you provide directly to it. TurfConnect will record payment references, amount and verified status for bookings, refunds and reconciliation. TurfConnect does not request or store full card numbers, CVV, UPI PINs or bank login passwords in its own checkout. Razorpay handles payment information under its own privacy policy."
+        ],
+        [
+          "Security, service providers and retention",
+          "We use service providers for hosting, database storage and, when enabled, payment processing. Account passwords are stored as hashes and the Android app stores session tokens using secure storage. We retain information as needed to operate the service, maintain records, prevent misuse, resolve disputes and meet applicable requirements. No system can guarantee absolute security."
+        ],
+        [
+          "Your choices and privacy requests",
+          "You can decline location permission, use manual search, sign out and request access, correction or deletion of your information by emailing support. We may need to verify your identity and retain records when necessary for evidence, disputes or applicable obligations. Please do not send passwords or payment credentials by email."
+        ]
+      ],
+      "links": [
+        {
+          "label": "Razorpay Privacy Policy",
+          "url": "https://razorpay.com/privacy-policy/"
+        }
+      ]
+    },
+    {
+      "slug": "terms-and-conditions",
+      "label": "Terms & Conditions",
+      "title": "Terms and Conditions",
+      "sections": [
+        [
+          "Service scope",
+          "TurfConnect helps players discover independent sports venues, view availability, request temporary booking holds and coordinate teams. Venues are operated by their respective owners. The current release is a preview: no real online payment or payment-based confirmation is available."
+        ],
+        [
+          "Accounts and listings",
+          "Provide accurate account and listing information, keep your password private and use the service only with authorization. Turf owners must publish accurate location, photos, prices, sports and hours, maintain availability and honor confirmed arrangements. Do not publish illegal, misleading, abusive or unauthorized content."
+        ],
+        [
+          "Reservations and venue rules",
+          "An available slot can change until reserved. A temporary hold is not a confirmed booking. When online payments are activated, the full required advance must be verified before payment-based booking confirmation. Venue rules, safety requirements and any balance due are the responsibility of the customer and venue owner as applicable. Do not travel to a venue based solely on an expired or unconfirmed hold."
+        ],
+        [
+          "Teams, contribution links and reviews",
+          "Share private contribution links only with intended players. Tracking-only acknowledgments and organizer-reported receipts are not payment verification. Reviews must be genuine and appropriate; one-use review links must not be resold or replayed."
+        ],
+        [
+          "Fees, changes and support",
+          "Venue prices and the applicable advance, commission and balance are described in the Payment and Commission Policy. Paid-booking terms are pending approval and are not active. Contact TurfConnect support for concerns about listings, bookings or the platform. These terms may be updated when features or payment arrangements change."
+        ]
+      ],
+      "links": []
+    },
+    {
+      "slug": "cancellation-refund-policy",
+      "label": "Cancellation & Refunds",
+      "title": "Cancellation and Refund Policy",
+      "sections": [
+        [
+          "Current status",
+          "TurfConnect is a preview and does not collect real online payments. Test transactions are simulated and do not move real money. Tracking-only contributions are not gateway payments."
+        ],
+        [
+          "Temporary holds",
+          "A temporary booking hold expires if the required booking conditions are not satisfied. After expiry, the slot may become available to other customers. A held or expired booking is not a paid confirmation."
+        ],
+        [
+          "Future paid booking cancellation terms",
+          "Customer cancellation windows, refund amounts, venue cancellation rules and refund processing timelines are pending owner approval and payment-provider onboarding. They are not active and do not create a promise of a particular refund amount or timeline. Real paid bookings must remain disabled until the applicable cancellation and refund terms are finalized and displayed."
+        ],
+        [
+          "Expired or incomplete paid advances",
+          "The payment integration is designed to flag captured contributions associated with an expired hold for refund review. A refund-review flag is not proof that money has been returned. When payments become active, any captured advance for a failed or expired reservation must be reconciled with the payment provider and the customer informed of the outcome."
+        ],
+        [
+          "Requesting help",
+          "For concerns about a booking or a payment, contact TurfConnect support with your booking reference and relevant circumstances. Never include your card number, CVV, UPI PIN or account password."
+        ]
+      ],
+      "links": []
+    },
+    {
+      "slug": "payment-commission-policy",
+      "label": "Payment & Commission",
+      "title": "Payment and Commission Policy",
+      "sections": [
+        [
+          "Payment status",
+          "Online payments are disconnected. The following describes the planned model only; it is not an active offer to collect money. Razorpay merchant approval, sandbox validation and final cancellation and refund terms are required before live checkout."
+        ],
+        [
+          "Advance and venue balance",
+          "The planned online advance is the greater of ₹100 and the applicable booking commission, capped at the total booking price. The remaining booking balance is payable directly to the venue owner. The customer should see the price and advance before payment. Commission is calculated on the venue's listed booking price using its configured rate; the current example rate is 10%. No separate turf registration fee is charged in the current product."
+        ],
+        [
+          "Example",
+          "At a ₹2,000 booking and 10% commission, the advance is ₹200 and the balance paid at the venue is ₹1,800. At a ₹600 booking and 10% commission, the minimum advance is ₹100, the venue balance is ₹500 and ₹40 of the online advance is payable to the venue owner after applicable reconciliation. This is an illustration, not a promise of a particular venue rate."
+        ],
+        [
+          "Split contributions and confirmation",
+          "The organizer may split the required advance among players. Individual online contributions must be verified and the complete advance received before a booking is confirmed. Tracking-only and manually reported contributions do not confirm payment. Payment gateway charges, settlement arrangements and final refund rules must be agreed before live collection."
+        ],
+        [
+          "Receipts and payment disputes",
+          "A successful verified advance may generate a booking confirmation showing the amount collected and the remaining venue balance. A preview or sandbox document is not proof of a real payment. Contact support for discrepancies."
+        ]
+      ],
+      "links": []
+    },
+    {
+      "slug": "about",
+      "label": "About Us",
+      "title": "About TurfConnect",
+      "sections": [
+        [
+          "Your game. Your ground.",
+          "TurfConnect is an independent sports facility discovery and booking platform initially focused on Pune and PCMC. It helps players find suitable venues, explore sports and slots, organize teams and coordinate booking advances. Venue owners can publish listings and manage availability."
+        ],
+        [
+          "Current preview",
+          "TurfConnect is being prepared for public launch. Online payments are currently disconnected. We will not collect real customer payments until the merchant account, payment integration and cancellation terms are approved and tested."
+        ]
+      ],
+      "links": []
+    },
+    {
+      "slug": "contact",
+      "label": "Contact Us",
+      "title": "Contact TurfConnect",
+      "sections": [
+        [
+          "Customer support",
+          "For account access, privacy requests, listing issues, booking questions, payment or refund concerns, email the support contact below. Include your booking or listing reference if applicable. Do not include passwords, card details or UPI PINs."
+        ],
+        [
+          "Business location",
+          "TurfConnect is operated by Aniket Dhandore in Pune, Maharashtra, India. Venue locations are shown separately on listings."
+        ]
+      ],
+      "links": []
+    }
+  ]
+}

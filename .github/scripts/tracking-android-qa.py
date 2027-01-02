@@ -136,6 +136,18 @@ try:
         print("Production emulator network unavailable; runner verified hosted endpoint. Native functional test uses isolated backend.",flush=True)
     launch("isolated-apk")
     wait("Welcome back")
+    tap("Privacy Policy",scroll=True)
+    wait("Privacy Policy")
+    bring_into_view("Razorpay and payments")
+    screenshot("00b-privacy-policy")
+    tap("Close policy")
+    tap("Cancellation & Refunds",scroll=True)
+    wait("Cancellation and Refund Policy")
+    bring_into_view("Future paid booking cancellation terms")
+    screenshot("00c-refund-policy")
+    tap("Close policy")
+    Path("policy-result.txt").write_text("passed\n")
+    print("PASS native policy screens before login",flush=True)
     tap("Continue as guest",scroll=True)
     owner=api("auth/register",{"email":"android-owner@example.invalid","password":"fixture-owner-password"})["token"]
     player=api("auth/register",{"email":email,"password":password})["token"]

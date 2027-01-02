@@ -1,3 +1,4 @@
+import {PolicyLinks} from './Policies';
 import React from 'react';
 import {ActivityIndicator,Image,Pressable,ScrollView,StyleSheet,Text,TextInput,useWindowDimensions,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -24,6 +25,7 @@ export function WelcomeScreen(p:Props){
  {owner?<Text style={s.muted}>No separate registration fee. Existing commission and booking rules apply; no online payment is collected now.</Text>:<><View style={s.dividerRow}><View style={s.line}/><Text style={s.muted}>or</Text><View style={s.line}/></View><Pressable accessibilityRole="button" style={s.outline} onPress={p.onGuest}><Ionicons name="person-outline" size={20} color="#105d39"/><Text style={s.label}>Continue as guest</Text></Pressable></>}
  </>}
  {!!p.notice&&<Text accessibilityLiveRegion="polite" style={s.muted}>{p.notice}</Text>}
+ <PolicyLinks/>
  </View></ScrollView></SafeAreaView>
 }
 const s=StyleSheet.create({root:{flex:1,backgroundColor:'#034a30'},scroll:{flexGrow:1,backgroundColor:'#e4f1e6',paddingBottom:14},panel:{alignSelf:'center',width:'94%',maxWidth:560,backgroundColor:'#fff',borderRadius:24,padding:16,paddingVertical:18,gap:10,marginTop:-2},title:{fontSize:26,fontWeight:'800',color:'#052f21',textAlign:'center',marginBottom:2},switch:{flexDirection:'row',padding:3,borderRadius:10,backgroundColor:'#e9f2eb',gap:4},segment:{flex:1,minHeight:34,borderRadius:8,flexDirection:'row',gap:5,alignItems:'center',justifyContent:'center'},selected:{backgroundColor:'#0b663f'},selectedText:{color:'#fff',fontSize:12,fontWeight:'700'},field:{flexDirection:'row',gap:10,alignItems:'center',borderWidth:1,borderColor:'#ced8d0',borderRadius:11,paddingHorizontal:12,minHeight:46,backgroundColor:'#fafbfa'},input:{fontSize:15,color:'#19352a',paddingVertical:8,minWidth:0,flex:1},primary:{minHeight:44,backgroundColor:'#075735',borderRadius:10,justifyContent:'center',alignItems:'center',paddingHorizontal:8},white:{fontSize:15,fontWeight:'800',color:'#fff',textAlign:'center'},label:{color:'#125a39',fontSize:13,fontWeight:'700',textAlign:'center'},textButton:{minHeight:30,alignItems:'center',justifyContent:'center'},outline:{minHeight:44,borderRadius:10,borderWidth:1,borderColor:'#196343',flexDirection:'row',gap:8,alignItems:'center',justifyContent:'center'},muted:{fontSize:12,lineHeight:17,color:'#546b5e',textAlign:'center'},dividerRow:{flexDirection:'row',alignItems:'center',gap:11},line:{flex:1,height:1,backgroundColor:'#d6ded7'}});

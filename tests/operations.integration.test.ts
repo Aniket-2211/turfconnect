@@ -13,6 +13,17 @@ test('isolated owner calendar, listing management, recruitment, matches and sess
  async function ok(path:string,body?:unknown,token?:string){const r=await call(path,body,token);assert.ok(r.status>=200&&r.status<300,path+': '+JSON.stringify(r));return r.data}
  try{
  for(let i=0;i<100;i++){try{if((await fetch(base+'/health')).ok)break}catch{}await new Promise(r=>setTimeout(r,200))}
+ for(const [slug,title] of [["privacy-policy","Privacy Policy"],["terms-and-conditions","Terms and Conditions"],["cancellation-refund-policy","Cancellation and Refund Policy"],["payment-commission-policy","Payment and Commission Policy"],["about","About TurfConnect"],["contact","Contact TurfConnect"]]){
+  const response=await fetch(base+'/'+slug);assert.equal(response.status,200,slug);
+  const html=await response.text();assert.ok(html.includes('<h1>'+title+'</h1>'),slug);assert.ok(html.includes('aniketdhandore55@gmail.com'),slug);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  if(slug==='privacy-policy'){assert.ok(html.includes('https://razorpay.com/privacy-policy/'));assert.ok(html.includes('Online payments are currently disabled'))}
+  if(slug==='cancellation-refund-policy')assert.ok(html.includes('They are not active'));
+ }
+ for(const path of ['/','/split/test-only']){
+  const page=await fetch(base+path);assert.equal(page.status,200);const html=await page.text();
+  assert.ok(html.includes('href="/privacy-policy"'));assert.ok(html.includes('href="/cancellation-refund-policy"'));
+ }
  const owner=(await ok('auth/register',{email:'ops-owner@example.invalid',password:'fixture-owner-password'})).token;
  const captain=(await ok('auth/register',{email:'ops-captain@example.invalid',password:'fixture-captain-password'})).token;
  const player=(await ok('auth/register',{email:'ops-player@example.invalid',password:'fixture-player-password'})).token;
